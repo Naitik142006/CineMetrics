@@ -28,3 +28,27 @@ def client():
     """Provides reusable TestClient instance for API integration testing."""
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(scope="module")
+def auth_headers(client):
+    """Registers a temporary test user, returns Bearer headers, and deletes the user on teardown."""
+    import uuid
+    from backend.app.db.session import SessionLocal
+    from backend.app.db.models import User
+
+    email = f"pytest_runner_{uuid.uuid4().hex[:8]}@cinemetrics.test"
+    resp = client.post(
+        "/api/v1/auth/register",
+        json={"name": "Pytest Runner", "email": email, "password": "TestRunnerPassword!123"},
+    )
+    assert resp.status_code == 201
+    token = resp.json()["token"]
+    yield {"Authorization": f"Bearer {token}"}
+
+    db = SessionLocal()
+    try:
+        db.query(User).filter(User.email == email.lower()).delete()
+        db.commit()
+    finally:
+        db.close()

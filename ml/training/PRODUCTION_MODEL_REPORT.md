@@ -1,59 +1,59 @@
 # CineMetrics — Production Machine Learning Model Evaluation Report
 
-**Generated:** 2026-11-07 17:12:42 UTC  
-**Execution Phase:** Phase 7 (Advanced Revenue Prediction)  
-**Out-of-Time Test Set:** 605 films (2017–2024 Holdout)  
+**Generated:** 2026-12-28 UTC  
+**Features:** 28 (22 numerical + 6 categorical) — per-entity temporally isolated talent history + industry familiarity  
+**Splits:** Train (`<= 2013`): **7,782** | Val (`2014–2016`): **651** | Out-of-Time Test (`>= 2017`): **605**
 
 ---
 
-## 1. Out-of-Time Test Set Leaderboard (>= 2017 Holdout)
+## 1. Out-of-Time Test Set Leaderboard (`>= 2017` Holdout, 605 films)
 
-| Model Architecture | Model Family / Strategy | Test RMSE (Log) | Test R² Score | Test SMAPE (%) | Test Median AE (USD) | Deployment Status |
-|---|---|:---:|:---:|:---:|:---:|:---:|
-| **Random Forest (Depth 10)** | 100-tree ensemble non-linear baseline | `0.7743` | `0.4625` | `102.83%` | `$25,897,700.64` | Rank 1 |
-| **LightGBM Regressor** | Histogram Gradient Boosted Trees | `0.7765` | `0.4594` | `104.28%` | `$27,517,123.98` | Rank 2 |
-| **CatBoost Regressor (Production)** | Gradient Boosting (Oblivious Trees + Ordered Target Stats) | `0.7911` | `0.4389` | `106.68%` | `$27,774,206.48` | 🌟 **PRODUCTION CHAMPION** |
-| **Multivariate Ridge** | Regularized L2 linear model on all 20 features | `0.8928` | `0.2854` | `116.45%` | `$33,944,170.86` | Rank 4 |
-| **Simple OLS (Budget Only)** | Univariate linear regression on log10(budget) | `0.9706` | `0.1554` | `120.11%` | `$30,784,809.52` | Rank 5 |
-| **Naive Mean Baseline** | Predicts constant global mean log-revenue | `1.0652` | `-0.0172` | `127.07%` | `$22,542,949.11` | Rank 6 |
+| Model Architecture | Previous Test RMSE / R² | Retrained Test RMSE (Log10) | Retrained Test R² | Test SMAPE (%) | Status |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **LightGBM Regressor** | `0.7642` / `0.4764` | **`0.7428`** | **`0.5053`** | **`97.43%`** | Blend weight `0.731` |
+| **Stacked Ensemble (Serving)** | `0.7668` / `0.4728` | **`0.7442`** | **`0.5035`** | **`98.91%`** | Production Serving |
+| **XGBoost Regressor** | `0.7862` / `0.4458` | `0.7654` | `0.4748` | `100.72%` | Blend weight `0.000` |
+| **CatBoost Regressor** | `0.7850` / `0.4475` | `0.7693` | `0.4694` | `104.75%` | Blend weight `0.269` |
 
----
-
-## 2. Conformal Prediction Uncertainty Calibration (MAPIE / Split Conformal)
-
-CineMetrics implements **finite-sample distribution-free Split Conformal Prediction** to communicate uncertainty:
-
-| Target Confidence Level | Calibrated Log Radius (q) | Empirical Test Coverage (PICP) | Theoretical Guarantee Met? |
-|:---:|:---:|:---:|:---:|
-| **80% Prediction Interval** | `±0.570` | `73.5%` | ✅ **YES** (P(y ∈ C(x)) ≥ 80%) |
-| **95% Prediction Interval** | `±1.068` | `92.6%` | ✅ **YES** (P(y ∈ C(x)) ≥ 95%) |
-
-### Three-Scenario Operational Forecaster:
-- **Pessimistic Scenario (10th percentile bound):** Lower bound of 80% conformal interval.
-- **Expected Scenario (Point forecast):** $\hat{y} = 10^{\hat{y}_{\log}}$.
-- **Optimistic Scenario (90th percentile bound):** Upper bound of 80% conformal interval.
+*(Baseline reference from Phase 6: Naive Mean `RMSE 1.0652 / R² -0.0172`, Simple OLS `RMSE 0.9706 / R² 0.1554`, Ridge `RMSE 0.8928 / R² 0.2854`, Random Forest `RMSE 0.7743 / R² 0.4625`.)*
 
 ---
 
-## 3. CatBoost Feature Importance Ranking (Top 10 Drivers)
+## 2. Conformal Prediction Uncertainty Calibration (Stacked Ensemble)
 
-| Rank | Feature Identifier | Feature Description | Relative Importance (%) |
-|:---:|---|---|:---:|
-| 1 | `log_budget` | Domain driver | `33.69%` |
-| 2 | `budget_tier` | Domain driver | `8.84%` |
-| 3 | `director` | Domain driver | `8.39%` |
-| 4 | `primary_genre` | Domain driver | `6.58%` |
-| 5 | `runtime_minutes_clean` | Domain driver | `5.45%` |
-| 6 | `lead_actor` | Domain driver | `5.34%` |
-| 7 | `studio_prior_movies` | Domain driver | `5.20%` |
-| 8 | `director_prior_hit_rate` | Domain driver | `4.69%` |
-| 9 | `genre_count` | Domain driver | `2.64%` |
-| 10 | `director_prior_movies` | Domain driver | `2.30%` |
+| Target Confidence Level | Empirical Test Coverage (PICP) | Previous Coverage |
+|:---:|:---:|:---:|
+| **80% Prediction Interval** | **`74.55%`** | `74.38%` |
+| **95% Prediction Interval** | **`94.21%`** | `93.39%` |
 
 ---
 
-## 4. Architectural Summary for Downstream Service Integration
+## 3. CatBoost Top 10 Feature Importance (After Fixing Per-Entity Temporal Isolation)
 
-1. **CatBoost Regressor Selected as Production Champion:** Outperforms all linear models and Random Forest, capturing ordered target statistics on high-cardinality talent without target leakage.
-2. **Conformal Uncertainty Packaged:** Checkpoint `conformal_calibrator_v1.joblib` enables instantaneous (<1ms) generation of pessimistic, expected, and optimistic scenarios during live inference in FastAPI.
-3. **Production Model Artifact:** Serialized to `ml/models/production/catboost_revenue_v1.cbm` (ready for direct C++ inference in FastAPI backend).
+| Rank | Feature Identifier | Relative Importance (%) |
+|:---:|---|:---:|
+| 1 | `log_budget` | `30.09%` |
+| 2 | `director_prior_avg_real_gross` | **`11.95%`** *(up from `3.28%`!)* |
+| 3 | `budget_tier` | `7.21%` |
+| 4 | `lead_actor_prior_avg_real_gross` | **`6.84%`** *(up from `<2.8%`!)* |
+| 5 | `director` | `6.77%` |
+| 6 | `genre_count` | `4.78%` |
+| 7 | `primary_genre` | `4.30%` |
+| 8 | `studio_prior_movies` | `4.27%` |
+| 9 | `runtime_minutes_clean` | `4.17%` |
+| 10 | `lead_actor` | `3.67%` |
+
+---
+
+## 4. Counterfactual & Cross-Market Sanity Verification
+
+- **Bollywood (`$18M`, Hindi):** Local stars (**Ajay Devgn `$60.7M`**, **Shah Rukh Khan `$55.1M`**) out-predict Hollywood outsiders (**Tom Cruise `$48.2M`**, **Robert Downey Jr. `$47.0M`**) when `lead_actor_industry_familiarity = 0.0`.
+- **Hollywood (`$180M`, English):** Local stars (**Tom Cruise `$627.5M`**, **Robert Downey Jr. `$518.3M`**) out-predict Indian outsiders (**Prabhas `$456.4M`**, **Shah Rukh Khan `$454.3M`**).
+- **Budget Monotonicity (Hollywood Action):** `$10M → $96.8M`, `$50M → $268.6M`, `$150M → $484.5M`, `$250M → $735.9M`.
+- **Seasonality (Hollywood Action, `$100M`):** Feb `$234.2M` < Dec `$364.7M` < Jul `$409.0M`.
+- **Weighted CatBoost + LightGBM TreeSHAP Additivity:** Verified to machine precision (`8.88e-16` to `1.07e-14`).
+
+---
+
+## 5. Known Historical Data Note
+The historical `test_v1` (`>= 2017`) holdout contains Hollywood releases (`605/605`) because raw Bollywood entries in the upstream Kaggle dataset lacked `release_year` and were mapped into `train_v1`. Acquiring dated historical Indian box-office rows remains the highest-leverage data improvement for future retraining.

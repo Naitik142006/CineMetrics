@@ -43,9 +43,11 @@ class PredictionLifecycleService:
         self._load_talent_cache()
 
     def _load_talent_cache(self):
-        """Loads historical talent equity benchmarks from training snapshots."""
+        """Loads historical talent equity & industry-familiarity benchmarks from training snapshots."""
         self.director_cache = {}
         self.actor_cache = {}
+        self.director_industries: Dict[str, set] = {}
+        self.actor_industries: Dict[str, set] = {}
         try:
             train_path = SNAPSHOTS_DATA_DIR / "train_v1.parquet"
             if train_path.exists():
@@ -53,6 +55,7 @@ class PredictionLifecycleService:
                 for _, r in df_train.iterrows():
                     d = str(r.get("director", ""))
                     a = str(r.get("lead_actor", ""))
+                    ind = str(r.get("industry", "")).strip()
                     if d and d != "Unknown":
                         self.director_cache[d] = {
                             "movies": float(r.get("director_prior_movies", 0)),
@@ -60,6 +63,8 @@ class PredictionLifecycleService:
                             "avg_roi": float(r.get("director_prior_avg_roi", 0)),
                             "hit_rate": float(r.get("director_prior_hit_rate", 0)),
                         }
+                        if ind:
+                            self.director_industries.setdefault(d, set()).add(ind)
                     if a and a != "Unknown":
                         self.actor_cache[a] = {
                             "movies": float(r.get("lead_actor_prior_movies", 0)),
@@ -67,41 +72,50 @@ class PredictionLifecycleService:
                             "avg_roi": float(r.get("lead_actor_prior_avg_roi", 0)),
                             "hit_rate": float(r.get("lead_actor_prior_hit_rate", 0)),
                         }
+                        if ind:
+                            self.actor_industries.setdefault(a, set()).add(ind)
 
-            # Supplement marquee industry benchmarks for Pan-Indian and Global talent
+            # Supplement marquee industry benchmarks for Pan-Indian and Global talent (with home industry tags)
             marquee_directors = {
-                "S.S. Rajamouli": {"movies": 4.0, "avg_gross": 180_000_000.0, "avg_roi": 3.8, "hit_rate": 1.0},
-                "SS Rajamouli": {"movies": 4.0, "avg_gross": 180_000_000.0, "avg_roi": 3.8, "hit_rate": 1.0},
-                "Prashanth Neel": {"movies": 3.0, "avg_gross": 140_000_000.0, "avg_roi": 3.5, "hit_rate": 1.0},
-                "Sandeep Reddy Vanga": {"movies": 3.0, "avg_gross": 95_000_000.0, "avg_roi": 4.2, "hit_rate": 1.0},
-                "Lokesh Kanagaraj": {"movies": 5.0, "avg_gross": 65_000_000.0, "avg_roi": 2.9, "hit_rate": 1.0},
-                "Siddharth Anand": {"movies": 5.0, "avg_gross": 90_000_000.0, "avg_roi": 2.5, "hit_rate": 0.8},
-                "Nitesh Tiwari": {"movies": 3.0, "avg_gross": 160_000_000.0, "avg_roi": 4.0, "hit_rate": 1.0},
-                "Ayan Mukerji": {"movies": 3.0, "avg_gross": 55_000_000.0, "avg_roi": 2.1, "hit_rate": 0.8},
-                "Sukumar": {"movies": 4.0, "avg_gross": 60_000_000.0, "avg_roi": 2.7, "hit_rate": 0.9},
-                "Atlee": {"movies": 5.0, "avg_gross": 110_000_000.0, "avg_roi": 3.2, "hit_rate": 1.0},
-                "Nelson Dilipkumar": {"movies": 4.0, "avg_gross": 65_000_000.0, "avg_roi": 2.6, "hit_rate": 0.8},
-                "Anthony Russo": {"movies": 5.0, "avg_gross": 850_000_000.0, "avg_roi": 4.5, "hit_rate": 1.0},
+                "S.S. Rajamouli": {"movies": 4.0, "avg_gross": 180_000_000.0, "avg_roi": 3.8, "hit_rate": 1.0, "industries": {"Tollywood", "Bollywood"}},
+                "SS Rajamouli": {"movies": 4.0, "avg_gross": 180_000_000.0, "avg_roi": 3.8, "hit_rate": 1.0, "industries": {"Tollywood", "Bollywood"}},
+                "Prashanth Neel": {"movies": 3.0, "avg_gross": 140_000_000.0, "avg_roi": 3.5, "hit_rate": 1.0, "industries": {"Sandalwood", "Tollywood", "Bollywood"}},
+                "Sandeep Reddy Vanga": {"movies": 3.0, "avg_gross": 95_000_000.0, "avg_roi": 4.2, "hit_rate": 1.0, "industries": {"Tollywood", "Bollywood"}},
+                "Lokesh Kanagaraj": {"movies": 5.0, "avg_gross": 65_000_000.0, "avg_roi": 2.9, "hit_rate": 1.0, "industries": {"Kollywood"}},
+                "Siddharth Anand": {"movies": 5.0, "avg_gross": 90_000_000.0, "avg_roi": 2.5, "hit_rate": 0.8, "industries": {"Bollywood"}},
+                "Nitesh Tiwari": {"movies": 3.0, "avg_gross": 160_000_000.0, "avg_roi": 4.0, "hit_rate": 1.0, "industries": {"Bollywood"}},
+                "Ayan Mukerji": {"movies": 3.0, "avg_gross": 55_000_000.0, "avg_roi": 2.1, "hit_rate": 0.8, "industries": {"Bollywood"}},
+                "Sukumar": {"movies": 4.0, "avg_gross": 60_000_000.0, "avg_roi": 2.7, "hit_rate": 0.9, "industries": {"Tollywood", "Bollywood"}},
+                "Atlee": {"movies": 5.0, "avg_gross": 110_000_000.0, "avg_roi": 3.2, "hit_rate": 1.0, "industries": {"Kollywood", "Bollywood"}},
+                "Nelson Dilipkumar": {"movies": 4.0, "avg_gross": 65_000_000.0, "avg_roi": 2.6, "hit_rate": 0.8, "industries": {"Kollywood"}},
+                "Rajkumar Hirani": {"movies": 5.0, "avg_gross": 110_000_000.0, "avg_roi": 4.0, "hit_rate": 1.0, "industries": {"Bollywood"}},
+                "Anthony Russo": {"movies": 5.0, "avg_gross": 850_000_000.0, "avg_roi": 4.5, "hit_rate": 1.0, "industries": {"Hollywood"}},
             }
             for d, stats in marquee_directors.items():
+                inds = stats.pop("industries")
+                self.director_industries.setdefault(d, set()).update(inds)
                 if d not in self.director_cache or self.director_cache[d]["avg_gross"] < stats["avg_gross"]:
                     self.director_cache[d] = stats
 
             marquee_actors = {
-                "Prabhas": {"movies": 6.0, "avg_gross": 110_000_000.0, "avg_roi": 2.6, "hit_rate": 0.8},
-                "Shah Rukh Khan": {"movies": 18.0, "avg_gross": 85_000_000.0, "avg_roi": 2.8, "hit_rate": 0.8},
-                "Ranbir Kapoor": {"movies": 12.0, "avg_gross": 55_000_000.0, "avg_roi": 2.4, "hit_rate": 0.75},
-                "Allu Arjun": {"movies": 6.0, "avg_gross": 80_000_000.0, "avg_roi": 3.1, "hit_rate": 0.9},
-                "Jr NTR": {"movies": 7.0, "avg_gross": 75_000_000.0, "avg_roi": 2.8, "hit_rate": 0.85},
-                "Ram Charan": {"movies": 6.0, "avg_gross": 75_000_000.0, "avg_roi": 2.8, "hit_rate": 0.85},
-                "Mahesh Babu": {"movies": 8.0, "avg_gross": 45_000_000.0, "avg_roi": 2.4, "hit_rate": 0.8},
-                "Yash": {"movies": 4.0, "avg_gross": 110_000_000.0, "avg_roi": 4.2, "hit_rate": 1.0},
-                "Rajinikanth": {"movies": 15.0, "avg_gross": 70_000_000.0, "avg_roi": 2.5, "hit_rate": 0.8},
-                "Robert Downey Jr.": {"movies": 14.0, "avg_gross": 700_000_000.0, "avg_roi": 4.5, "hit_rate": 1.0},
-                "Tom Holland": {"movies": 8.0, "avg_gross": 550_000_000.0, "avg_roi": 4.2, "hit_rate": 0.9},
-                "Timothée Chalamet": {"movies": 7.0, "avg_gross": 250_000_000.0, "avg_roi": 3.0, "hit_rate": 0.85},
+                "Prabhas": {"movies": 6.0, "avg_gross": 110_000_000.0, "avg_roi": 2.6, "hit_rate": 0.8, "industries": {"Tollywood", "Bollywood"}},
+                "Shah Rukh Khan": {"movies": 18.0, "avg_gross": 85_000_000.0, "avg_roi": 2.8, "hit_rate": 0.8, "industries": {"Bollywood"}},
+                "Ranbir Kapoor": {"movies": 12.0, "avg_gross": 55_000_000.0, "avg_roi": 2.4, "hit_rate": 0.75, "industries": {"Bollywood"}},
+                "Ajay Devgn": {"movies": 20.0, "avg_gross": 32_000_000.0, "avg_roi": 2.2, "hit_rate": 0.72, "industries": {"Bollywood"}},
+                "Hrithik Roshan": {"movies": 14.0, "avg_gross": 48_000_000.0, "avg_roi": 2.4, "hit_rate": 0.75, "industries": {"Bollywood"}},
+                "Allu Arjun": {"movies": 6.0, "avg_gross": 80_000_000.0, "avg_roi": 3.1, "hit_rate": 0.9, "industries": {"Tollywood", "Bollywood"}},
+                "Jr NTR": {"movies": 7.0, "avg_gross": 75_000_000.0, "avg_roi": 2.8, "hit_rate": 0.85, "industries": {"Tollywood", "Bollywood"}},
+                "Ram Charan": {"movies": 6.0, "avg_gross": 75_000_000.0, "avg_roi": 2.8, "hit_rate": 0.85, "industries": {"Tollywood", "Bollywood"}},
+                "Mahesh Babu": {"movies": 8.0, "avg_gross": 45_000_000.0, "avg_roi": 2.4, "hit_rate": 0.8, "industries": {"Tollywood"}},
+                "Yash": {"movies": 4.0, "avg_gross": 110_000_000.0, "avg_roi": 4.2, "hit_rate": 1.0, "industries": {"Sandalwood", "Tollywood", "Bollywood"}},
+                "Rajinikanth": {"movies": 15.0, "avg_gross": 70_000_000.0, "avg_roi": 2.5, "hit_rate": 0.8, "industries": {"Kollywood", "Bollywood"}},
+                "Robert Downey Jr.": {"movies": 14.0, "avg_gross": 700_000_000.0, "avg_roi": 4.5, "hit_rate": 1.0, "industries": {"Hollywood"}},
+                "Tom Holland": {"movies": 8.0, "avg_gross": 550_000_000.0, "avg_roi": 4.2, "hit_rate": 0.9, "industries": {"Hollywood"}},
+                "Timothée Chalamet": {"movies": 7.0, "avg_gross": 250_000_000.0, "avg_roi": 3.0, "hit_rate": 0.85, "industries": {"Hollywood"}},
             }
             for a, stats in marquee_actors.items():
+                inds = stats.pop("industries")
+                self.actor_industries.setdefault(a, set()).update(inds)
                 if a not in self.actor_cache or self.actor_cache[a]["avg_gross"] < stats["avg_gross"]:
                     self.actor_cache[a] = stats
 
@@ -333,20 +347,55 @@ class PredictionLifecycleService:
             if any(term in tl for term in franchise_keywords):
                 is_sequel = 1.0
 
-        # Talent Lookups with name splitting fallback
+        # Industry-aware Talent Lookups (prevents Hollywood averages leaking into Indian markets & vice versa)
+        target_industry = str(movie.get("industry", "Global"))
+        indian_industries = {"Bollywood", "Tollywood", "Kollywood", "Mollywood", "Sandalwood"}
+        is_target_indian = target_industry in indian_industries
+
+        def _market_fit_stats(name: str, first_name: str, cache: dict, ind_cache: dict):
+            base = cache.get(name, cache.get(first_name, {"movies": 0.0, "avg_gross": 0.0, "avg_roi": 0.0, "hit_rate": 0.0}))
+            known_inds = ind_cache.get(name, ind_cache.get(first_name, set()))
+            if not known_inds or target_industry in ("Global", "International", "Unknown"):
+                return dict(base), base["movies"], 1.0 if base["movies"] > 0 else 0.0
+
+            # Check direct market match or pan-Indian crossover
+            is_direct_match = target_industry in known_inds
+            is_pan_indian_match = is_target_indian and bool(known_inds & indian_industries)
+
+            if is_direct_match:
+                return dict(base), base["movies"], 1.0
+            if is_pan_indian_match:
+                # Indian crossover stars retain strong (slightly moderated) pan-India appeal
+                scaled = {
+                    "movies": base["movies"],
+                    "avg_gross": base["avg_gross"] * 0.72,
+                    "avg_roi": max(1.0, base["avg_roi"] * 0.85),
+                    "hit_rate": base["hit_rate"] * 0.85,
+                }
+                return scaled, round(base["movies"] * 0.5, 1), 0.5
+
+            # True cross-market outsider (e.g. Hollywood star in Indian film or Indian star in Hollywood film)
+            # Zero prior films in target market: discount global box-office pull substantially
+            scaled = {
+                "movies": base["movies"],
+                "avg_gross": base["avg_gross"] * 0.12,
+                "avg_roi": max(0.8, base["avg_roi"] * 0.55),
+                "hit_rate": base["hit_rate"] * 0.45,
+            }
+            return scaled, 0.0, 0.0
+
         raw_director = str(movie.get("director", "Unknown"))
         dir_first = raw_director.split(",")[0].strip() if "," in raw_director else raw_director
-        d_stats = self.director_cache.get(
-            raw_director,
-            self.director_cache.get(dir_first, {"movies": 0.0, "avg_gross": 0.0, "avg_roi": 0.0, "hit_rate": 0.0})
-        )
+        d_stats, d_ind_movies, d_ind_fam = _market_fit_stats(raw_director, dir_first, self.director_cache, self.director_industries)
 
         raw_actor = str(movie.get("lead_actor", "Unknown"))
         act_first = raw_actor.split(",")[0].strip() if "," in raw_actor else raw_actor
-        a_stats = self.actor_cache.get(
-            raw_actor,
-            self.actor_cache.get(act_first, {"movies": 0.0, "avg_gross": 0.0, "avg_roi": 0.0, "hit_rate": 0.0})
-        )
+        a_stats, a_ind_movies, a_ind_fam = _market_fit_stats(raw_actor, act_first, self.actor_cache, self.actor_industries)
+
+        # Match training language_clean bucketization
+        top_languages = {"en", "hi", "te", "ta", "ml", "kn", "fr", "es"}
+        raw_lang = str(movie.get("original_language", "en") or "en").strip().lower()
+        lang_clean = raw_lang if raw_lang in top_languages else "other"
 
         row = {
             "log_budget": log_budget,
@@ -354,7 +403,7 @@ class PredictionLifecycleService:
             "genre_count": genre_count,
             "is_sequel_or_franchise": is_sequel,
             "is_summer_season": 1.0 if month in (5, 6, 7) else 0.0,
-            "is_holiday_season": 1.0 if month in (11, 12) else 0.0,
+            "is_holiday_season": 1.0 if month in (10, 11, 12) else 0.0,
             "is_weekend_release": 1.0,
             "release_month": float(month),
             "release_quarter": float(quarter),
@@ -362,17 +411,21 @@ class PredictionLifecycleService:
             "director_prior_avg_real_gross": d_stats["avg_gross"],
             "director_prior_avg_roi": d_stats["avg_roi"],
             "director_prior_hit_rate": d_stats["hit_rate"],
+            "director_industry_prior_movies": d_ind_movies,
+            "director_industry_familiarity": d_ind_fam,
             "lead_actor_prior_movies": a_stats["movies"],
             "lead_actor_prior_avg_real_gross": a_stats["avg_gross"],
             "lead_actor_prior_avg_roi": a_stats["avg_roi"],
             "lead_actor_prior_hit_rate": a_stats["hit_rate"],
+            "lead_actor_industry_prior_movies": a_ind_movies,
+            "lead_actor_industry_familiarity": a_ind_fam,
             "studio_prior_movies": 25.0 if is_sequel == 1.0 else 15.0,
             "budget_tier": budget_tier,
             "primary_genre": primary_genre,
-            "industry": str(movie.get("industry", "Global")),
-            "language_clean": str(movie.get("original_language", "en")),
-            "director": dir_first,
-            "lead_actor": act_first,
+            "industry": target_industry,
+            "language_clean": lang_clean,
+            "director": dir_first if d_ind_fam > 0 else "Unknown",
+            "lead_actor": act_first if a_ind_fam > 0 else "Unknown",
         }
         return pd.DataFrame([row])
 

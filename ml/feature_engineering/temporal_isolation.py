@@ -1,11 +1,11 @@
 """
 CineMetrics — Strict Temporal Isolation & Point-in-Time Feature Engine
 Calculates talent track records (directors, lead actors, production companies)
-strictly using historical data prior to each film's release date (zero lookahead leakage).
+AND industry-specific familiarity strictly using historical data prior to each
+film's release date (zero lookahead leakage, true per-entity grouping).
 """
 
 import logging
-from typing import Optional
 import numpy as np
 import pandas as pd
 
@@ -18,16 +18,13 @@ logger = logging.getLogger("TemporalIsolation")
 
 
 def assign_point_in_time_dates(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Ensures every movie has a robust datetime anchor for temporal ordering.
-    """
+    """Ensures every movie has a robust datetime anchor for temporal ordering."""
     df = df.copy()
 
     def parse_date(row):
         d_str = str(row.get("release_date", "")).strip()
         if d_str and d_str != "nan" and d_str != "None":
             try:
-                # Handle YYYY-MM-DD or strings like 'August 17, 1984'
                 return pd.to_datetime(d_str[:10], errors="coerce")
             except Exception:
                 pass
@@ -41,90 +38,95 @@ def assign_point_in_time_dates(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _shifted_group_expanding_mean(df: pd.DataFrame, group_col: str, value_col: str) -> pd.Series:
+    """Computes strictly prior expanding mean WITHIN each group (zero cross-group or future leakage)."""
+    return df.groupby(group_col)[value_col].transform(lambda s: s.shift(1).expanding().mean())
+
+
 def calculate_prior_talent_track_records(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Computes expanding historical performance for Directors and Lead Actors chronologically.
+    Computes expanding historical performance for Directors and Lead Actors chronologically,
+    PLUS industry-specific prior experience and market familiarity.
     Guarantees: Feature at film i uses ONLY films released strictly before film i.
     """
-    logger.info("Enforcing strict temporal isolation on talent track records...")
+    logger.info("Enforcing strict per-entity temporal isolation on talent track records...")
     df = assign_point_in_time_dates(df)
 
     # Sort strictly chronologically
     df = df.sort_values(by=["temporal_timestamp", "canonical_id"]).reset_index(drop=True)
 
-    # Helper binary indicator for commercial success
     df["is_commercial_hit"] = df["success_category"].isin(["Blockbuster", "Super Hit", "Hit"]).astype(float)
-    # Use real 2024 revenue for track records
     df["real_revenue_clean"] = df["revenue_real_2024_usd"].fillna(0.0)
     df["roi_clean"] = df["roi_multiplier"].fillna(1.0)
+    df["industry_clean"] = df["industry"].fillna("Unknown").astype(str)
 
-    # 1. Director Temporal Features
+    # 1. Director Temporal Features (true per-director grouping)
     logger.info("Computing point-in-time expanding metrics for Directors...")
     df["director_prior_movies"] = 0
     df["director_prior_avg_real_gross"] = 0.0
     df["director_prior_avg_roi"] = 1.0
     df["director_prior_hit_rate"] = 0.0
+    df["director_industry_prior_movies"] = 0
+    df["director_industry_familiarity"] = 0.0
 
-    valid_dirs = df[df["director"].notna() & (df["director"] != "")].copy()
-    for col_name, new_col, agg_fn in [
-        ("canonical_id", "director_prior_movies", "count"),
-        ("real_revenue_clean", "director_prior_avg_real_gross", "mean"),
-        ("roi_clean", "director_prior_avg_roi", "mean"),
-        ("is_commercial_hit", "director_prior_hit_rate", "mean"),
-    ]:
-        if agg_fn == "count":
-            # Expanding count of prior films
-            res = valid_dirs.groupby("director").cumcount()
-        else:
-            # Expanding mean of prior films strictly shifted by 1
-            grouped = valid_dirs.groupby("director")[col_name]
-            res = grouped.shift(1).expanding().mean().reset_index(level=0, drop=True)
+    valid_dirs = df[df["director"].notna() & ~df["director"].isin(["", "None", "Unknown"])].copy()
+    if not valid_dirs.empty:
+        dir_movies = valid_dirs.groupby("director").cumcount()
+        dir_ind_movies = valid_dirs.groupby(["director", "industry_clean"]).cumcount()
+        dir_avg_gross = _shifted_group_expanding_mean(valid_dirs, "director", "real_revenue_clean")
+        dir_avg_roi = _shifted_group_expanding_mean(valid_dirs, "director", "roi_clean")
+        dir_hit_rate = _shifted_group_expanding_mean(valid_dirs, "director", "is_commercial_hit")
 
-        valid_dirs[new_col] = res
+        df.loc[valid_dirs.index, "director_prior_movies"] = dir_movies.fillna(0).astype(int)
+        df.loc[valid_dirs.index, "director_industry_prior_movies"] = dir_ind_movies.fillna(0).astype(int)
+        df.loc[valid_dirs.index, "director_prior_avg_real_gross"] = dir_avg_gross.fillna(0.0)
+        df.loc[valid_dirs.index, "director_prior_avg_roi"] = dir_avg_roi.fillna(1.0)
+        df.loc[valid_dirs.index, "director_prior_hit_rate"] = dir_hit_rate.fillna(0.0)
+        df.loc[valid_dirs.index, "director_industry_familiarity"] = np.where(
+            dir_movies > 0,
+            dir_ind_movies / np.maximum(dir_movies, 1),
+            1.0,
+        )
 
-    # Re-merge computed values back to main dataframe
-    df.loc[valid_dirs.index, "director_prior_movies"] = valid_dirs["director_prior_movies"].fillna(0).astype(int)
-    df.loc[valid_dirs.index, "director_prior_avg_real_gross"] = valid_dirs["director_prior_avg_real_gross"].fillna(0.0)
-    df.loc[valid_dirs.index, "director_prior_avg_roi"] = valid_dirs["director_prior_avg_roi"].fillna(1.0)
-    df.loc[valid_dirs.index, "director_prior_hit_rate"] = valid_dirs["director_prior_hit_rate"].fillna(0.0)
-
-    # 2. Lead Actor Temporal Features
+    # 2. Lead Actor Temporal Features (true per-actor grouping)
     logger.info("Computing point-in-time expanding metrics for Lead Actors...")
     df["lead_actor_prior_movies"] = 0
     df["lead_actor_prior_avg_real_gross"] = 0.0
     df["lead_actor_prior_avg_roi"] = 1.0
     df["lead_actor_prior_hit_rate"] = 0.0
+    df["lead_actor_industry_prior_movies"] = 0
+    df["lead_actor_industry_familiarity"] = 0.0
 
-    valid_actors = df[df["lead_actor"].notna() & (df["lead_actor"] != "")].copy()
-    for col_name, new_col, agg_fn in [
-        ("canonical_id", "lead_actor_prior_movies", "count"),
-        ("real_revenue_clean", "lead_actor_prior_avg_real_gross", "mean"),
-        ("roi_clean", "lead_actor_prior_avg_roi", "mean"),
-        ("is_commercial_hit", "lead_actor_prior_hit_rate", "mean"),
-    ]:
-        if agg_fn == "count":
-            res = valid_actors.groupby("lead_actor").cumcount()
-        else:
-            grouped = valid_actors.groupby("lead_actor")[col_name]
-            res = grouped.shift(1).expanding().mean().reset_index(level=0, drop=True)
+    valid_actors = df[df["lead_actor"].notna() & ~df["lead_actor"].isin(["", "None", "Unknown"])].copy()
+    if not valid_actors.empty:
+        act_movies = valid_actors.groupby("lead_actor").cumcount()
+        act_ind_movies = valid_actors.groupby(["lead_actor", "industry_clean"]).cumcount()
+        act_avg_gross = _shifted_group_expanding_mean(valid_actors, "lead_actor", "real_revenue_clean")
+        act_avg_roi = _shifted_group_expanding_mean(valid_actors, "lead_actor", "roi_clean")
+        act_hit_rate = _shifted_group_expanding_mean(valid_actors, "lead_actor", "is_commercial_hit")
 
-        valid_actors[new_col] = res
-
-    df.loc[valid_actors.index, "lead_actor_prior_movies"] = valid_actors["lead_actor_prior_movies"].fillna(0).astype(int)
-    df.loc[valid_actors.index, "lead_actor_prior_avg_real_gross"] = valid_actors["lead_actor_prior_avg_real_gross"].fillna(0.0)
-    df.loc[valid_actors.index, "lead_actor_prior_avg_roi"] = valid_actors["lead_actor_prior_avg_roi"].fillna(1.0)
-    df.loc[valid_actors.index, "lead_actor_prior_hit_rate"] = valid_actors["lead_actor_prior_hit_rate"].fillna(0.0)
+        df.loc[valid_actors.index, "lead_actor_prior_movies"] = act_movies.fillna(0).astype(int)
+        df.loc[valid_actors.index, "lead_actor_industry_prior_movies"] = act_ind_movies.fillna(0).astype(int)
+        df.loc[valid_actors.index, "lead_actor_prior_avg_real_gross"] = act_avg_gross.fillna(0.0)
+        df.loc[valid_actors.index, "lead_actor_prior_avg_roi"] = act_avg_roi.fillna(1.0)
+        df.loc[valid_actors.index, "lead_actor_prior_hit_rate"] = act_hit_rate.fillna(0.0)
+        df.loc[valid_actors.index, "lead_actor_industry_familiarity"] = np.where(
+            act_movies > 0,
+            act_ind_movies / np.maximum(act_movies, 1),
+            1.0,
+        )
 
     # 3. Production Company Prior Movies
     logger.info("Computing point-in-time prior movie counts for Studios...")
     df["studio_prior_movies"] = 0
-    valid_studios = df[df["production_company"].notna() & (df["production_company"] != "")].copy()
-    valid_studios["studio_prior_movies"] = valid_studios.groupby("production_company").cumcount()
-    df.loc[valid_studios.index, "studio_prior_movies"] = valid_studios["studio_prior_movies"].fillna(0).astype(int)
+    valid_studios = df[df["production_company"].notna() & ~df["production_company"].isin(["", "None", "Unknown"])].copy()
+    if not valid_studios.empty:
+        df.loc[valid_studios.index, "studio_prior_movies"] = (
+            valid_studios.groupby("production_company").cumcount().fillna(0).astype(int)
+        )
 
-    # Clean intermediate temporary calculation columns
-    df = df.drop(columns=["is_commercial_hit", "real_revenue_clean", "roi_clean"])
-    logger.info("Temporal isolation successfully enforced across all talent track records.")
+    df = df.drop(columns=["is_commercial_hit", "real_revenue_clean", "roi_clean", "industry_clean"])
+    logger.info("Per-entity temporal isolation & industry familiarity successfully computed.")
     return df
 
 
@@ -133,8 +135,7 @@ if __name__ == "__main__":
     df = pd.read_parquet(UNIFIED_MOVIES_PATH)
     res = calculate_prior_talent_track_records(df)
     sample_dir = res[res["director"] == "Steven Spielberg"][
-        ["primary_title", "release_year", "director_prior_movies", "director_prior_avg_real_gross", "director_prior_hit_rate"]
+        ["primary_title", "release_year", "director_prior_movies", "director_industry_prior_movies", "director_prior_avg_real_gross", "director_prior_hit_rate"]
     ].head(6)
     print("\nSteven Spielberg Chronological Track Record Verification:")
     print(sample_dir.to_string(index=False))
-

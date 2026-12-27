@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
 from backend.app.db.session import get_db
-from backend.app.db.models import Movie, Prediction, PredictionHistoryRecord, DigitalBuzzObservation, AdvanceBookingObservation
+from backend.app.db.models import Movie, Prediction, PredictionHistoryRecord, DigitalBuzzObservation, AdvanceBookingObservation, User
+from backend.app.api.v1.endpoints.auth import require_auth_user
+from backend.app.core.config import settings
 from backend.app.schemas.prediction import (
     ActivePredictionResponse,
     ConformalForecast,
@@ -375,6 +377,7 @@ def stage4_advance_booking_update(
     movie_id: str,
     payload: AdvanceBookingUpdateRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(require_auth_user),
 ):
     """
     Computes Stage 4 high-precision box office forecast by fusing pre-release ML priors

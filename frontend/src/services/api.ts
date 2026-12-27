@@ -11,13 +11,32 @@ import {
   SimilarMovie,
 } from '../types';
 
-const API_BASE = '/api/v1';
+const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE,
   headers: {
     'Content-Type': 'application/json',
   },
+});
+
+// Automatically attach Bearer session token for protected backend actions
+apiClient.interceptors.request.use((config) => {
+  try {
+    const raw = localStorage.getItem('cinemetrics_auth_session');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.token && typeof parsed.token === 'string') {
+        config.headers = config.headers || {};
+        if (!config.headers.Authorization) {
+          config.headers.Authorization = `Bearer ${parsed.token}`;
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return config;
 });
 
 export const apiService = {

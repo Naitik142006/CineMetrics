@@ -93,7 +93,7 @@ def _create_session_token(user: User) -> str:
     payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(payload_bytes).decode("ascii").rstrip("=")
     sig = hmac.new(
-        settings.AUTH_SECRET_KEY.encode("utf-8"),
+        settings.signing_secret.encode("utf-8"),
         payload_b64.encode("ascii"),
         hashlib.sha256,
     ).digest()
@@ -107,7 +107,7 @@ def _decode_session_token(token: str) -> Optional[dict]:
     except ValueError:
         return None
     expected_sig = hmac.new(
-        settings.AUTH_SECRET_KEY.encode("utf-8"),
+        settings.signing_secret.encode("utf-8"),
         payload_b64.encode("ascii"),
         hashlib.sha256,
     ).digest()
@@ -170,11 +170,11 @@ def login_user(payload: LoginRequest, db: Session = Depends(get_db)):
     return AuthResponse(token=_create_session_token(user), user=_serialize_user(user))
 
 
-@router.get("/me", response_model=UserProfileResponse)
-def get_current_user(
+def require_auth_user(
     authorization: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
-):
+) -> User:
+    """FastAPI dependency enforcing a valid Bearer session token."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -193,5 +193,10 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account not found. Please sign in again.",
         )
+    return user
+
+
+@router.get("/me", response_model=UserProfileResponse)
+def get_current_user(user: User = Depends(require_auth_user)):
     return _serialize_user(user)
 

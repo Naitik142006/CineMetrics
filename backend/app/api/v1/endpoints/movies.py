@@ -13,6 +13,7 @@ from sqlalchemy import or_, and_, desc
 
 from backend.app.db.session import get_db
 from backend.app.db.models import Movie, Prediction, DigitalBuzzObservation
+from backend.app.core.config import settings
 from backend.app.schemas.movie import (
     MovieSummary,
     MovieDetail,
@@ -323,7 +324,7 @@ def get_similar_movies(movie_id: str, limit: int = Query(6, ge=1, le=20), db: Se
     output = []
     for score, cand, c_genres in top_matches:
         gross = cand.box_office_gross_usd or 0.0
-        inr_cr = round(gross * 83.50 / 10_000_000.0, 2)
+        inr_cr = round(gross * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
         rel_yr = cand.release_year
         if not rel_yr and cand.release_date and str(cand.release_date)[:4].isdigit():
             rel_yr = int(str(cand.release_date)[:4])

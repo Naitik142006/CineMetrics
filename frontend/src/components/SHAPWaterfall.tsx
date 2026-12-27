@@ -88,18 +88,34 @@ export const SHAPWaterfall: React.FC<SHAPWaterfallProps> = ({
     displayedExpectedUsd > 0 &&
     Math.abs(displayedExpectedUsd - finalRevenueUsd) / displayedExpectedUsd > 0.08;
 
-  // Clean up technical wording in narrative summary
+  // Clean up technical wording & convert USD figures to INR when INR mode is active
+  const convertNarrativeCurrency = (text: string): string => {
+    if (currency !== 'INR') return text;
+    return text.replace(/([+-]?)\$([0-9,]+(?:\.[0-9]+)?)(B|M|K)?/g, (_match, sign: string, numStr: string, unit?: string) => {
+      const n = parseFloat(numStr.replace(/,/g, ''));
+      if (isNaN(n)) return _match;
+      const mult = unit === 'B' ? 1_000_000_000 : unit === 'M' ? 1_000_000 : unit === 'K' ? 1_000 : 1;
+      return `${sign}${formatCurrency(n * mult, 'INR')}`;
+    });
+  };
+
   const cleanNarrative = narrativeSummary
-    ? narrativeSummary
-        .replace(/Production Budget Scale/gi, 'Production Budget')
-        .replace(/Capital Expenditure Tier/gi, 'Release Scale')
-        .replace(/Studio Scale & Track Record/gi, 'Studio Distribution Strength')
-        .replace(/Franchise & Sequel IP Recognition/gi, 'Sequel / Franchise Appeal')
-        .replace(/Director Brand Equity/gi, "Director's Track Record")
-        .replace(/Director Career Hit Rate/gi, "Director's Hit Consistency")
-        .replace(/Lead Actor Star Power/gi, 'Lead Star Power')
-        .replace(/Lead Actor Filmography Volume/gi, 'Lead Star Experience')
-        .replace(/Genre Blend Breadth/gi, 'Genre Breadth')
+    ? convertNarrativeCurrency(
+        narrativeSummary
+          .replace(/Production Budget Scale/gi, 'Production Budget')
+          .replace(/Capital Expenditure Tier/gi, 'Release Scale')
+          .replace(/Studio Scale & Track Record/gi, 'Studio Distribution Strength')
+          .replace(/Franchise & Sequel IP Recognition/gi, 'Sequel / Franchise Appeal')
+          .replace(/Director Brand Equity/gi, "Director's Track Record")
+          .replace(/Director Career Hit Rate/gi, "Director's Hit Consistency")
+          .replace(/Lead Actor Star Power/gi, 'Lead Star Power')
+          .replace(/Lead Actor Filmography Volume/gi, 'Lead Star Experience')
+          .replace(/Lead Star In-Market Experience/gi, 'Lead Star Market Experience')
+          .replace(/Lead Star Market Familiarity/gi, 'Lead Star Market Fit')
+          .replace(/Director In-Market Experience/gi, 'Director Market Experience')
+          .replace(/Director Market Familiarity/gi, 'Director Market Fit')
+          .replace(/Genre Blend Breadth/gi, 'Genre Breadth')
+      )
     : undefined;
 
   return (

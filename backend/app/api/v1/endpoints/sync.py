@@ -11,8 +11,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import AdvanceBookingObservation, Movie
+from backend.app.db.models import AdvanceBookingObservation, Movie, User
 from backend.app.db.session import SessionLocal, get_db
+from backend.app.api.v1.endpoints.auth import require_auth_user
 from backend.app.services.advance_booking_service import resolve_screen_and_atp, sync_stage4_for_movie
 from backend.app.services.weekly_sync_service import weekly_sync_service
 
@@ -42,11 +43,12 @@ def _run_background_sync(force: bool, max_titles: int):
 
 @router.post("/trigger", summary="Trigger Data Synchronization Run")
 def trigger_sync(
-    force: bool = Query(True, description="Force sync immediately even if 7 days have not elapsed"),
+    force: bool = Query(True, description="Force sync immediately even if interval has not elapsed"),
     max_titles: int = Query(50, ge=1, le=200, description="Maximum candidate movies to inspect"),
     async_mode: bool = Query(False, description="Execute asynchronously in background"),
     background_tasks: BackgroundTasks = BackgroundTasks(),
     db: Session = Depends(get_db),
+    user: User = Depends(require_auth_user),
 ) -> Dict[str, Any]:
     """
     Triggers a data synchronization cycle:
@@ -89,6 +91,7 @@ class BatchAdvanceBookingIngest(BaseModel):
 def ingest_advance_booking_feed(
     payload: BatchAdvanceBookingIngest,
     db: Session = Depends(get_db),
+    user: User = Depends(require_auth_user),
 ) -> Dict[str, Any]:
     """
     Accepts confirmed ticketing numbers from external ticketing partners or trade feeds,

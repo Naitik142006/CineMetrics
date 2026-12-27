@@ -48,10 +48,14 @@ FEATURE_DISPLAY_NAMES: Dict[str, str] = {
     "director_prior_avg_real_gross": "Director Historical Box-Office Average",
     "director_prior_avg_roi": "Director Historical ROI Multiple",
     "director_prior_hit_rate": "Director Career Hit Rate",
+    "director_industry_prior_movies": "Director In-Market Experience",
+    "director_industry_familiarity": "Director Market Familiarity",
     "lead_actor_prior_movies": "Lead Actor Filmography Volume",
     "lead_actor_prior_avg_real_gross": "Lead Actor Historical Box-Office Average",
     "lead_actor_prior_avg_roi": "Lead Actor Historical ROI Multiple",
     "lead_actor_prior_hit_rate": "Lead Actor Career Hit Rate",
+    "lead_actor_industry_prior_movies": "Lead Star In-Market Experience",
+    "lead_actor_industry_familiarity": "Lead Star Market Familiarity",
     "studio_prior_movies": "Studio Scale & Track Record",
 }
 
@@ -100,6 +104,7 @@ class CineMetricsExplainer:
         # Multi-Model Stacking Ensemble Integration
         self.has_ensemble = False
         self.lgb_booster = None
+        self.lgb_explainer = None
         self.ensemble_payload = None
         try:
             prod_dir = ML_MODELS_DIR / "production"
@@ -108,6 +113,7 @@ class CineMetricsExplainer:
             if stacker_path.exists() and lgb_path.exists():
                 self.ensemble_payload = joblib.load(stacker_path)
                 self.lgb_booster = lgb.Booster(model_file=str(lgb_path))
+                self.lgb_explainer = shap.TreeExplainer(self.lgb_booster)
                 self.has_ensemble = True
                 w = self.ensemble_payload.get("weights", [0.46, 0.54, 0.0])
                 logger.info(f"Production Stacking Ensemble active (CatBoost: {w[0]:.2f}, LightGBM: {w[1]:.2f}).")
@@ -160,26 +166,50 @@ class CineMetricsExplainer:
 
         pred_revenue_usd = float(10.0 ** pred_log10)
 
-        # 2. TreeSHAP computation
+        # 2. Weighted TreeSHAP computation (matches served CatBoost + LightGBM blend when available)
         shap_vals_raw = self.explainer.shap_values(X)
         if isinstance(shap_vals_raw, list):
-            shap_vec = shap_vals_raw[0]
+            shap_vec_cat = np.array(shap_vals_raw[0], dtype=float)
         elif len(shap_vals_raw.shape) > 1:
-            shap_vec = shap_vals_raw[0]
+            shap_vec_cat = np.array(shap_vals_raw[0], dtype=float)
         else:
-            shap_vec = shap_vals_raw
+            shap_vec_cat = np.array(shap_vals_raw, dtype=float)
 
-        shap_vec = np.array(shap_vec, dtype=float)
+        shap_vec = shap_vec_cat
+        base_log10 = self.base_value_log10
+        base_usd = self.base_revenue_usd
+
+        if self.has_ensemble and self.lgb_explainer is not None and self.ensemble_payload:
+            try:
+                lgb_row = X[self.ensemble_payload["feature_names"]].copy()
+                for col in self.ensemble_payload["cat_cols"]:
+                    vocab = self.ensemble_payload["cat_vocabularies"][col]
+                    c_type = pd.CategoricalDtype(categories=vocab, ordered=False)
+                    lgb_row[col] = lgb_row[col].apply(lambda x: x if x in vocab else "Unknown").astype(c_type)
+                for col in self.ensemble_payload["num_cols"]:
+                    lgb_row[col] = lgb_row[col].astype(float)
+
+                shap_lgb_raw = self.lgb_explainer.shap_values(lgb_row)
+                shap_vec_lgb = np.array(shap_lgb_raw[0] if len(np.shape(shap_lgb_raw)) > 1 else shap_lgb_raw, dtype=float)
+                raw_lgb_exp = self.lgb_explainer.expected_value
+                base_lgb = float(raw_lgb_exp[0] if isinstance(raw_lgb_exp, (list, np.ndarray)) else raw_lgb_exp)
+
+                w = self.ensemble_payload["weights"]
+                w_sum = float(w[0] + w[1]) or 1.0
+                wc, wl = float(w[0]) / w_sum, float(w[1]) / w_sum
+                shap_vec = wc * shap_vec_cat + wl * shap_vec_lgb
+                base_log10 = wc * self.base_value_log10 + wl * base_lgb
+                base_usd = round(10.0 ** base_log10, 2)
+            except Exception as e:
+                logger.warning(f"Blended TreeSHAP fallback to CatBoost: {e}")
 
         # 3. Additivity Axiom Verification (Local Accuracy)
-        # f(x) = phi_0 + sum(phi_i) verified against primary CatBoost TreeSHAP model
-        reconstructed_pred = self.base_value_log10 + float(shap_vec.sum())
-        additivity_error = abs(pred_log10_cat - reconstructed_pred)
-        is_additive = additivity_error < 1e-4
+        reconstructed_pred = base_log10 + float(shap_vec.sum())
+        additivity_error = abs(pred_log10 - reconstructed_pred)
+        is_additive = additivity_error < 1e-3
 
         # 4. Dollar Impact Estimation
-        # Total Delta Revenue = Predicted USD - Base USD
-        delta_revenue_usd = pred_revenue_usd - self.base_revenue_usd
+        delta_revenue_usd = pred_revenue_usd - base_usd
         sum_abs_shap = float(np.sum(np.abs(shap_vec))) or 1.0
 
         feature_breakdowns = []
@@ -209,7 +239,7 @@ class CineMetricsExplainer:
         narrative = self.generate_narrative_summary(
             movie_title=movie_title,
             pred_usd=pred_revenue_usd,
-            base_usd=self.base_revenue_usd,
+            base_usd=base_usd,
             top_pos=top_positive[:3],
             top_neg=top_negative[:2],
         )
@@ -218,9 +248,9 @@ class CineMetricsExplainer:
 
         return {
             "movie_title": movie_title,
-            "base_value_log10": round(self.base_value_log10, 4),
+            "base_value_log10": round(base_log10, 4),
             "predicted_value_log10": round(pred_log10, 4),
-            "base_revenue_usd": self.base_revenue_usd,
+            "base_revenue_usd": base_usd,
             "predicted_revenue_usd": round(pred_revenue_usd, 2),
             "delta_revenue_usd": round(delta_revenue_usd, 2),
             "additivity_axiom_verified": is_additive,

@@ -17,7 +17,7 @@ logger = logging.getLogger("OMDbService")
 
 class OMDbService:
     def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or settings.OMDB_API_KEY or "4f4653ff"
+        self.api_key = api_key or settings.OMDB_API_KEY
         self.base_url = "http://www.omdbapi.com/"
         self._cache: Dict[str, Dict[str, Any]] = {}
 
@@ -25,7 +25,7 @@ class OMDbService:
         """
         Fetches movie metadata, official IMDb theatrical poster, ratings, and box office by title.
         """
-        if not title or not title.strip():
+        if not self.api_key or not title or not title.strip():
             return None
 
         clean_title = title.strip()

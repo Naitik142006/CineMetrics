@@ -3,6 +3,8 @@ CineMetrics — Production Application Configuration
 Loads environment variables and application settings using Pydantic Settings.
 """
 
+import os
+import secrets
 import socket
 import logging
 from pathlib import Path
@@ -11,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("Config")
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+_EPHEMERAL_SECRET = secrets.token_hex(32)
 
 
 def is_postgres_available(host: str = "localhost", port: int = 5432, timeout: float = 0.5) -> bool:
@@ -23,40 +26,46 @@ def is_postgres_available(host: str = "localhost", port: int = 5432, timeout: fl
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "CineMetrics"
-    PROJECT_VERSION: str = "1.0.0"
+    PROJECT_VERSION: str = "2.0.0"
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     # Database Configuration
     DATABASE_URL: Optional[str] = None
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
 
-    # External APIs
-    OMDB_API_KEY: Optional[str] = "4f4653ff"
-    TMDB_API_KEY: Optional[str] = "3400885bc6d520404e3f7a386fefa0c8"
+    # External APIs (configured strictly via .env / environment variables)
+    OMDB_API_KEY: Optional[str] = None
+    TMDB_API_KEY: Optional[str] = None
 
     # Currency Exchange Reference
     DEFAULT_INR_USD_RATE: float = 83.50
 
-    # Authentication
-    AUTH_SECRET_KEY: str = "cinemetrics-auth-session-key-2026"
+    # Authentication (reads AUTH_SECRET_KEY or SECRET_KEY from environment)
+    AUTH_SECRET_KEY: Optional[str] = None
+    SECRET_KEY: Optional[str] = None
     AUTH_TOKEN_TTL_HOURS: int = 168
 
     # Rate Limiting
     RATE_LIMIT_DEFAULT: str = "100/minute"
     RATE_LIMIT_SIMULATION: str = "30/minute"
 
-    # CORS Origins
+    # CORS Origins (explicit allow-list, no wildcard with credentials)
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:5173",
-        "http://localhost:8000",
-        "*",
+        "http://127.0.0.1:5180",
+        "http://localhost:5180",
     ]
+
+    @property
+    def signing_secret(self) -> str:
+        """Returns configured session signing secret from environment (or ephemeral dev key)."""
+        return (self.AUTH_SECRET_KEY or self.SECRET_KEY or _EPHEMERAL_SECRET).strip()
 
     # Model & Data Paths
     DATA_DIR: Path = BASE_DIR / "data"

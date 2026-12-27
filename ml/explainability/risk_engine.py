@@ -27,7 +27,7 @@ logging.basicConfig(
 logger = logging.getLogger("FinancialRiskEngine")
 
 # Standard Foreign Exchange Conversion for Dual-Currency Reporting
-DEFAULT_INR_USD_RATE = 84.0  # ₹84.0 INR per 1 USD
+DEFAULT_INR_USD_RATE = 83.50  # ₹83.50 INR per 1 USD (matches backend config)
 CRORE_UNITS = 10_000_000.0   # 1 Crore = 10 Million INR
 
 

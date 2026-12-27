@@ -12,6 +12,7 @@ from sqlalchemy import desc
 
 from backend.app.db.session import get_db
 from backend.app.db.models import Movie, Prediction, DigitalBuzzObservation
+from backend.app.core.config import settings
 from backend.app.schemas.upcoming import (
     UpcomingMovieItem,
     DashboardSection,
@@ -73,7 +74,7 @@ def _build_upcoming_item(m: Movie, p: Optional[Prediction], b: Optional[DigitalB
         pess_usd = p.pessimistic_bound_80_usd if (p and p.pessimistic_bound_80_usd) else exp_usd * 0.58
         opt_usd = p.optimistic_bound_80_usd if (p and p.optimistic_bound_80_usd) else exp_usd * 1.42
 
-    exp_inr = round(exp_usd * 83.50 / 10_000_000.0, 2)
+    exp_inr = round(exp_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
 
     return UpcomingMovieItem(
         id=m.id,

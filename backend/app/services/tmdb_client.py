@@ -21,6 +21,8 @@ logging.basicConfig(
     format="[%(asctime)s] [%(levelname)s] %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
+# Prevent urllib3 retry warnings from printing api_key query parameters in logs
+logging.getLogger("urllib3.connectionpool").setLevel(logging.ERROR)
 logger = logging.getLogger("TMDBClient")
 
 TMDB_API_BASE_URL = "https://api.themoviedb.org/3"

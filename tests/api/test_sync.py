@@ -14,9 +14,13 @@ def test_sync_status(client):
     assert "status" in data
 
 
-def test_sync_trigger(client):
-    # Trigger a fast sync on top 3 candidate movies
-    resp = client.post("/api/v1/sync/trigger?force=true&max_titles=3")
+def test_sync_trigger(client, auth_headers):
+    # Verify unauthenticated trigger is rejected
+    unauth_resp = client.post("/api/v1/sync/trigger?force=true&max_titles=1")
+    assert unauth_resp.status_code == 401
+
+    # Trigger a fast sync on top 3 candidate movies with valid Bearer token
+    resp = client.post("/api/v1/sync/trigger?force=true&max_titles=3", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] in ("SUCCESS", "ALREADY_RUNNING")

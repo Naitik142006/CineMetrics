@@ -35,10 +35,14 @@ NUMERICAL_FEATURES: List[str] = [
     "director_prior_avg_real_gross",
     "director_prior_avg_roi",
     "director_prior_hit_rate",
+    "director_industry_prior_movies",
+    "director_industry_familiarity",
     "lead_actor_prior_movies",
     "lead_actor_prior_avg_real_gross",
     "lead_actor_prior_avg_roi",
     "lead_actor_prior_hit_rate",
+    "lead_actor_industry_prior_movies",
+    "lead_actor_industry_familiarity",
     "studio_prior_movies",
 ]
 

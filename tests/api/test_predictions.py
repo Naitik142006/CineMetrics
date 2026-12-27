@@ -43,7 +43,7 @@ def test_get_prediction_history(client):
     assert isinstance(hist_resp.json(), list)
 
 
-def test_stage4_advance_booking_update(client):
+def test_stage4_advance_booking_update(client, auth_headers):
     up_resp = client.get("/api/v1/upcoming?limit=1")
     movie_id = up_resp.json()[0]["id"]
 
@@ -55,7 +55,10 @@ def test_stage4_advance_booking_update(client):
         "early_rotten_tomatoes_pct": 85.0,
         "persist_update": False,
     }
-    resp = client.post(f"/api/v1/movies/{movie_id}/advance-booking-update", json=payload)
+    unauth = client.post(f"/api/v1/movies/{movie_id}/advance-booking-update", json=payload)
+    assert unauth.status_code == 401
+
+    resp = client.post(f"/api/v1/movies/{movie_id}/advance-booking-update", json=payload, headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
     assert data["prediction_stage"] == "Release Week (Pre-Sales)"
@@ -65,7 +68,7 @@ def test_stage4_advance_booking_update(client):
     assert data["accuracy_benchmarks"]["expected_model_r2"] >= 0.90
 
 
-def test_stage4_live_telemetry_sync_and_feed_ingest(client):
+def test_stage4_live_telemetry_sync_and_feed_ingest(client, auth_headers):
     from backend.app.db.session import SessionLocal
     from backend.app.db.models import AdvanceBookingObservation
 
@@ -90,10 +93,14 @@ def test_stage4_live_telemetry_sync_and_feed_ingest(client):
         assert st4_pred.json()["is_stage4_active"] is True
         assert st4_pred.json()["stage4_details"] is not None
 
-    # Batch verified ticketing ingestion endpoint
+    # Batch verified ticketing ingestion endpoint (requires auth)
     try:
+        ingest_unauth = client.post("/api/v1/sync/advance-bookings", json={"records": []})
+        assert ingest_unauth.status_code == 401
+
         ingest_resp = client.post(
             "/api/v1/sync/advance-bookings",
+            headers=auth_headers,
             json={
                 "records": [
                     {

@@ -108,7 +108,14 @@ export const TalentDossierPage: React.FC = () => {
         <div className="glass-card rounded-2xl p-5 border border-[#2A2A3A] text-center">
           <p className="text-xs text-[#9090AA] uppercase font-mono mb-1">Average Gross Per Film</p>
           <p className="text-xl font-extrabold font-mono text-white">
-            {formatCurrency(dossier.career_cumulative_gross_usd / Math.max(dossier.total_films_tracked, 1), currency)}
+            {(() => {
+              const rawStr = dossier.career_average_gross_formatted_usd || '';
+              const m = rawStr.match(/\$([0-9.]+)M/);
+              if (m) {
+                return formatCurrency(parseFloat(m[1]) * 1_000_000, currency);
+              }
+              return formatCurrency(dossier.career_cumulative_gross_usd / Math.max(dossier.total_films_tracked, 1), currency);
+            })()}
           </p>
         </div>
 

@@ -9,6 +9,9 @@ export function formatCurrency(amountUsd: number, mode: CurrencyMode = 'USD'): s
 
   if (mode === 'INR') {
     const inrCrores = (amountUsd * DEFAULT_INR_RATE) / 10_000_000.0;
+    if (inrCrores >= 100_000) {
+      return `₹${(inrCrores / 100_000).toFixed(2)} Lakh Cr`;
+    }
     if (inrCrores >= 10_000) {
       return `₹${(inrCrores / 1000).toFixed(1)}K Cr`;
     }

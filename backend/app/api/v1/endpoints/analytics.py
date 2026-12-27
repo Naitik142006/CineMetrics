@@ -10,6 +10,7 @@ from sqlalchemy import desc
 
 from backend.app.db.session import get_db
 from backend.app.db.models import Movie
+from backend.app.core.config import settings
 from backend.app.schemas.analytics import (
     TalentDossierResponse,
     FilmCredit,
@@ -40,7 +41,7 @@ def get_actor_dossier(person_name: str, db: Session = Depends(get_db)):
     total_gross = sum(m.box_office_gross_usd or 0.0 for m in movies if (m.box_office_gross_usd or 0.0) > 0)
     gross_films = [m for m in movies if (m.box_office_gross_usd or 0.0) > 0]
     avg_gross = total_gross / len(gross_films) if gross_films else 0.0
-    avg_inr = round(avg_gross * 83.50 / 10_000_000.0, 2)
+    avg_inr = round(avg_gross * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
 
     credits = []
     hits = 0
@@ -115,7 +116,7 @@ def get_director_dossier(person_name: str, db: Session = Depends(get_db)):
     total_gross = sum(m.box_office_gross_usd or 0.0 for m in movies if (m.box_office_gross_usd or 0.0) > 0)
     gross_films = [m for m in movies if (m.box_office_gross_usd or 0.0) > 0]
     avg_gross = total_gross / len(gross_films) if gross_films else 0.0
-    avg_inr = round(avg_gross * 83.50 / 10_000_000.0, 2)
+    avg_inr = round(avg_gross * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
 
     credits = []
     hits = 0
