@@ -36,24 +36,29 @@ logger = logging.getLogger("CineMetricsAPI")
 limiter = Limiter(key_func=get_remote_address, default_limits=[settings.RATE_LIMIT_DEFAULT])
 
 
+def _execute_auto_sync():
+    db = SessionLocal()
+    try:
+        # force=False ensures sync runs automatically whenever 24h have elapsed
+        weekly_sync_service.run_sync(db, force=False)
+    finally:
+        db.close()
+
+
 async def periodic_weekly_sync_worker():
-    """Background task checking periodically if a 7-day synchronization cycle is due."""
-    logger.info("Weekly synchronization background daemon started.")
+    """Background task checking shortly after startup and hourly for automatic daily updates."""
+    logger.info("Automatic daily media & forecast sync daemon started.")
+    initial_delay = 10
     while True:
         try:
-            # Check cadence every hour (3600s)
-            await asyncio.sleep(3600)
-            db = SessionLocal()
-            try:
-                # force=False ensures sync runs only if 7 days elapsed
-                weekly_sync_service.run_sync(db, force=False)
-            finally:
-                db.close()
+            await asyncio.sleep(initial_delay)
+            initial_delay = 3600
+            await asyncio.to_thread(_execute_auto_sync)
         except asyncio.CancelledError:
-            logger.info("Weekly synchronization daemon received cancel signal.")
+            logger.info("Automatic sync daemon received cancel signal.")
             break
         except Exception as e:
-            logger.warning(f"Error in weekly sync background worker: {e}")
+            logger.warning(f"Error in automatic sync background worker: {e}")
 
 
 @asynccontextmanager

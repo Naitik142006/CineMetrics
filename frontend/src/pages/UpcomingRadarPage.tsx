@@ -204,14 +204,14 @@ export const UpcomingRadarPage: React.FC = () => {
       {(() => {
         const lastSyncDate = syncStatus?.last_sync_timestamp ? new Date(syncStatus.last_sync_timestamp) : null;
         const daysSinceSync = lastSyncDate ? Math.floor((Date.now() - lastSyncDate.getTime()) / (1000 * 60 * 60 * 24)) : null;
-        const isFresh = daysSinceSync !== null && daysSinceSync <= 7;
+        const isFresh = daysSinceSync !== null && daysSinceSync <= 1;
         return (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#111118] border border-[#2A2A3A] rounded-xl px-4 py-3 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className={`w-2.5 h-2.5 rounded-full ${isFresh ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-              <span className="font-bold text-white">Upcoming Slate Updates:</span>
+              <span className="font-bold text-white">Auto-Updates:</span>
               <span className="text-[#9090AA]">
-                {isFresh ? 'Up to date with live release & trailer signals' : 'Refresh available to pull latest updates'}
+                {isFresh ? 'Daily auto-update active for posters, trailers & box office' : 'Refresh available to pull latest posters & trailers'}
               </span>
               {lastSyncDate && (
                 <span className="hidden md:inline text-[#9090AA] border-l border-[#2A2A3A] pl-2.5">

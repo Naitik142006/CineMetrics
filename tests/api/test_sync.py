@@ -10,7 +10,7 @@ def test_sync_status(client):
     assert "last_sync_timestamp" in data
     assert "next_scheduled_sync" in data
     assert "sync_interval_days" in data
-    assert data["sync_interval_days"] == 7
+    assert data["sync_interval_days"] == 1
     assert "status" in data
 
 
