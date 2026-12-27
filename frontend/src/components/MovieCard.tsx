@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Play, Calendar, Sparkles, Film } from 'lucide-react';
+import { Play, Calendar, Sparkles, Film, Clock } from 'lucide-react';
 import { UpcomingMovieItem, MovieSummary } from '../types';
 import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency, getRiskBadgeClass, getPosterUrl, getDisplayYear, getYoutubeTrailerUrl } from '../utils/format';
@@ -115,7 +115,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(108,99,255,0.12),transparent_70%)]" />
             <Film className="w-10 h-10 text-zinc-600 mb-2 group-hover:text-[#E8B74A] transition-colors" />
             <span className="text-xs font-semibold text-zinc-300 line-clamp-1">{movie.primary_title}</span>
-            <span className="text-[10px] text-zinc-500 mt-1 uppercase tracking-wider">{movie.industry || 'Cinema'}</span>
+            <span className="text-[10px] text-zinc-400 mt-1">Official poster coming soon</span>
           </div>
         )}
 
@@ -136,8 +136,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
           {renderStageBadge()}
         </div>
 
-        {/* Trailer Play Button Overlay */}
-        {trailerUrl && (
+        {/* Trailer Play Button or Calm Status Badge */}
+        {trailerUrl ? (
           <a
             href={trailerUrl}
             target="_blank"
@@ -148,6 +148,14 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
           >
             <Play className="w-3.5 h-3.5 fill-current" />
           </a>
+        ) : (
+          <span
+            className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10px] font-medium text-zinc-300"
+            title={isUpcoming ? 'Official trailer has not been released yet' : 'Official trailer unavailable'}
+          >
+            <Clock className="w-3 h-3 text-[#9090AA]" />
+            <span>{isUpcoming ? 'Trailer coming soon' : 'No trailer'}</span>
+          </span>
         )}
       </div>
 

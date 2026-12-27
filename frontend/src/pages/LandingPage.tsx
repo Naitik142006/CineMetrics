@@ -98,16 +98,16 @@ export const LandingPage: React.FC = () => {
     };
   });
 
-  const currentDemo = heroItems[selectedHeroMovie] || heroItems[0];
-  const currentDemoPosterUrl = currentDemo ? getPosterUrl(currentDemo.posterPath) : null;
+  const currentPreview = heroItems[selectedHeroMovie] || heroItems[0];
+  const currentPreviewPosterUrl = currentPreview ? getPosterUrl(currentPreview.posterPath) : null;
   const isReleaseView = forecastView === 'release';
-  const displayGross = currentDemo ? (isReleaseView ? currentDemo.expectedUsd : currentDemo.earlyExpectedUsd) : 0;
-  const displayLow = currentDemo ? (isReleaseView ? currentDemo.lowUsd : currentDemo.earlyLowUsd) : 0;
-  const displayHigh = currentDemo ? (isReleaseView ? currentDemo.highUsd : currentDemo.earlyHighUsd) : 0;
-  const currentConfidenceLabel = currentDemo
-    ? (currentDemo.readiness ?? 55) >= 80
+  const displayGross = currentPreview ? (isReleaseView ? currentPreview.expectedUsd : currentPreview.earlyExpectedUsd) : 0;
+  const displayLow = currentPreview ? (isReleaseView ? currentPreview.lowUsd : currentPreview.earlyLowUsd) : 0;
+  const displayHigh = currentPreview ? (isReleaseView ? currentPreview.highUsd : currentPreview.earlyHighUsd) : 0;
+  const currentConfidenceLabel = currentPreview
+    ? (currentPreview.readiness ?? 55) >= 80
       ? 'High Confidence'
-      : (currentDemo.readiness ?? 55) >= 65
+      : (currentPreview.readiness ?? 55) >= 65
       ? 'Moderate Confidence'
       : 'Early Estimate'
     : 'Early Estimate';
@@ -330,7 +330,7 @@ export const LandingPage: React.FC = () => {
                 </span>
               </div>
 
-              {loadingPreview || !currentDemo ? (
+              {loadingPreview || !currentPreview ? (
                 <div className="py-16 text-center space-y-3">
                   <div className="w-8 h-8 border-2 border-[#E8B74A] border-t-transparent rounded-full animate-spin mx-auto" />
                   <p className="text-xs font-mono text-[#9090AA]">
@@ -359,33 +359,36 @@ export const LandingPage: React.FC = () => {
                   {/* Title, Poster & Metadata */}
                   <div className="flex items-start gap-3.5">
                     <div className="w-14 h-20 rounded-xl overflow-hidden bg-[#151520] border border-[#2A2A3A] flex items-center justify-center flex-shrink-0 shadow-lg">
-                      {currentDemoPosterUrl ? (
+                      {currentPreviewPosterUrl ? (
                         <img
-                          src={currentDemoPosterUrl}
-                          alt={currentDemo.title}
+                          src={currentPreviewPosterUrl}
+                          alt={currentPreview.title}
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Film className="w-5 h-5 text-[#5A5A72]" />
+                        <div className="flex flex-col items-center justify-center p-1 text-center">
+                          <Film className="w-4 h-4 text-[#5A5A72]" />
+                          <span className="text-[7px] text-[#7A7A95] mt-0.5 leading-tight">Poster soon</span>
+                        </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-lg font-bold text-white truncate">{currentDemo.title}</h3>
+                        <h3 className="text-lg font-bold text-white truncate">{currentPreview.title}</h3>
                         <span className="text-xs font-mono text-[#E8B74A] font-bold shrink-0">
-                          {currentDemo.releaseDate}
+                          {currentPreview.releaseDate}
                         </span>
                       </div>
                       <p className="text-xs text-[#9090AA] mt-0.5 truncate">
-                        Dir: {currentDemo.director} • Lead: {currentDemo.star}
+                        Dir: {currentPreview.director} • Lead: {currentPreview.star}
                       </p>
                       <div className="flex items-center gap-2 mt-2">
                         <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#6C63FF]/15 text-[#9090AA] border border-[#6C63FF]/30">
-                          {currentDemo.industry}
+                          {currentPreview.industry}
                         </span>
-                        {currentDemo.daysToRelease !== undefined && currentDemo.daysToRelease !== null && currentDemo.daysToRelease > 0 && (
+                        {currentPreview.daysToRelease !== undefined && currentPreview.daysToRelease !== null && currentPreview.daysToRelease > 0 && (
                           <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-500/30">
-                            Opens in {currentDemo.daysToRelease} days
+                            Opens in {currentPreview.daysToRelease} days
                           </span>
                         )}
                       </div>
@@ -464,8 +467,8 @@ export const LandingPage: React.FC = () => {
 
                   <button
                     onClick={() => {
-                      if (isAuthenticated && currentDemo.id) {
-                        navigate(`/movies/${currentDemo.id}`);
+                      if (isAuthenticated && currentPreview.id) {
+                        navigate(`/movies/${currentPreview.id}`);
                       } else {
                         handleEnterTerminal();
                       }
@@ -548,7 +551,7 @@ export const LandingPage: React.FC = () => {
                   <span className="font-bold text-right">USD &amp; ₹ Crore Ready</span>
                 </div>
                 <div className="p-3 rounded-xl bg-purple-950/20 border border-purple-500/40 flex items-center justify-between gap-2 text-purple-300">
-                  <span>Interactive Scenario Sandbox</span>
+                  <span>Interactive What-If Scenarios</span>
                   <span className="font-bold text-right">Test Budget, Cast &amp; Dates</span>
                 </div>
               </div>
@@ -713,6 +716,7 @@ export const LandingPage: React.FC = () => {
                       <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#161624] to-[#0B0B12]">
                         <Film className="w-8 h-8 text-[#5A5A72] mb-2" />
                         <span className="text-[11px] font-mono text-[#9090AA] line-clamp-1">{m.primary_title}</span>
+                        <span className="text-[10px] text-[#6E6E8A] mt-1">Official poster coming soon</span>
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0E0E16] via-transparent to-black/30 pointer-events-none" />

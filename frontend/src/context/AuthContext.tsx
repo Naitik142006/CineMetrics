@@ -38,7 +38,7 @@ function readStoredSession(): StoredSession | null {
     if (parsed && typeof parsed.token === 'string' && parsed.user?.email) {
       return parsed as StoredSession;
     }
-    // Clear legacy demo-only localStorage sessions without a signed backend token
+    // Clear legacy unsigned localStorage sessions without a valid token
     localStorage.removeItem(STORAGE_KEY);
     return null;
   } catch {

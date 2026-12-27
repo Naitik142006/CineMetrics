@@ -228,8 +228,8 @@ export const MovieDossierPage: React.FC = () => {
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#1A1A28] to-[#0D0D14]">
                 <Film className="w-12 h-12 text-zinc-600 mb-2" />
-                <span className="text-xs font-semibold text-zinc-400 line-clamp-2">{movie.primary_title}</span>
-                <span className="text-[10px] text-zinc-600 mt-1 uppercase tracking-wider">{movie.industry}</span>
+                <span className="text-xs font-semibold text-zinc-300 line-clamp-2">{movie.primary_title}</span>
+                <span className="text-[10px] text-zinc-400 mt-1.5">Official poster coming soon</span>
               </div>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
@@ -331,9 +331,16 @@ export const MovieDossierPage: React.FC = () => {
                   className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-400 text-xs font-semibold transition-colors"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  <span>Watch Trailer</span>
+                  <span>Watch Official Trailer</span>
                 </a>
-              ) : null;
+              ) : (
+                <div className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#1A1A26]/80 border border-[#2A2A3A] text-[#9090AA] text-[11px] font-medium text-center">
+                  <Sparkles className="w-3.5 h-3.5 text-[#6C63FF] shrink-0" />
+                  <span>
+                    {movie.is_released ? 'Trailer not available' : 'Official trailer not released yet'}
+                  </span>
+                </div>
+              );
             })()}
           </div>
         </div>
@@ -718,7 +725,7 @@ export const MovieDossierPage: React.FC = () => {
               </div>
             )}
 
-            {/* Collapsible Optional Manual What-If Ticket Override */}
+            {/* Collapsible Optional Confirmed Pre-Sale Input */}
             <div className="border-t border-[#2A2A3A]/70 pt-3">
               <button
                 type="button"
@@ -727,49 +734,16 @@ export const MovieDossierPage: React.FC = () => {
               >
                 <span className="flex items-center gap-2">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#6C63FF]" />
-                  <span>Optional: What-If / Manual Ticket Override (if you have confirmed cinema pre-sale numbers)</span>
+                  <span>Enter Confirmed Pre-Sale Numbers (Optional)</span>
                 </span>
                 {showManualStage4 ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
 
               {showManualStage4 && (
                 <div className="mt-4 space-y-4">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-[#9090AA] font-semibold text-[11px] uppercase tracking-wider">Quick Presets:</span>
-                    <button
-                      onClick={() => {
-                        setAdvanceTickets(600000);
-                        setTicketPrice(16.50);
-                        setHoursToRelease(24);
-                        setEarlyCriticScore(88);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#2A2A3A]/70 hover:bg-[#6C63FF]/30 border border-[#2A2A3A] text-zinc-300 hover:text-white transition-all cursor-pointer text-[11px]"
-                    >
-                      🌟 Mega-Blockbuster (600k Pre-Sales)
-                    </button>
-                    <button
-                      onClick={() => {
-                        setAdvanceTickets(300000);
-                        setTicketPrice(14.50);
-                        setHoursToRelease(24);
-                        setEarlyCriticScore(82);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#2A2A3A]/70 hover:bg-[#6C63FF]/30 border border-[#2A2A3A] text-zinc-300 hover:text-white transition-all cursor-pointer text-[11px]"
-                    >
-                      🔥 Strong Tentpole (300k Pre-Sales)
-                    </button>
-                    <button
-                      onClick={() => {
-                        setAdvanceTickets(100000);
-                        setTicketPrice(13.00);
-                        setHoursToRelease(48);
-                        setEarlyCriticScore(74);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#2A2A3A]/70 hover:bg-[#6C63FF]/30 border border-[#2A2A3A] text-zinc-300 hover:text-white transition-all cursor-pointer text-[11px]"
-                    >
-                      🎯 Mid-Scale Release (100k Pre-Sales)
-                    </button>
-                  </div>
+                  <p className="text-[11px] text-[#9090AA]">
+                    Have official advance ticket sales reported by cinemas? Enter them below to calculate or save an updated release-week forecast.
+                  </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                     <div className="bg-[#111118] p-3 rounded-xl border border-[#2A2A3A] space-y-1.5">
@@ -832,7 +806,7 @@ export const MovieDossierPage: React.FC = () => {
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6C63FF] hover:bg-[#584fe0] text-white font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
                     >
                       <Zap className={`w-3.5 h-3.5 ${calculatingStage4 ? 'animate-spin' : ''}`} />
-                      <span>{calculatingStage4 ? 'Recalibrating...' : 'Preview Manual Override'}</span>
+                      <span>{calculatingStage4 ? 'Recalibrating...' : 'Preview Update'}</span>
                     </button>
 
                     <button
@@ -841,7 +815,7 @@ export const MovieDossierPage: React.FC = () => {
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-400 font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
-                      <span>{stage4Saved ? 'Saved to Audit History!' : 'Lock & Save Override'}</span>
+                      <span>{stage4Saved ? 'Saved to History!' : 'Save Update'}</span>
                     </button>
                   </div>
                 </div>
