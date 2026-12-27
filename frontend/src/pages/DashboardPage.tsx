@@ -30,7 +30,7 @@ export const DashboardPage: React.FC = () => {
         setDashboard(data);
       } catch (err: any) {
         console.error('Failed to load upcoming dashboard:', err);
-        setError('Unable to connect to CineMetrics backend API. Please ensure the server is running.');
+        setError('Unable to load the dashboard right now. Please try again in a moment.');
       } finally {
         setLoading(false);
       }
@@ -53,7 +53,7 @@ export const DashboardPage: React.FC = () => {
         <div className="glass-card rounded-2xl p-8 border border-rose-500/30">
           <p className="text-rose-400 font-semibold mb-2">{error || 'Data unavailable'}</p>
           <p className="text-xs text-[#9090AA]">
-            Ensure backend server is running on <code className="text-[#E8B74A]">http://localhost:8000</code>.
+            Please check that the CineMetrics service is available and refresh this page.
           </p>
         </div>
       </div>
@@ -73,35 +73,57 @@ export const DashboardPage: React.FC = () => {
       <section className="relative rounded-3xl overflow-hidden glass-panel border border-[#2A2A3A] p-8 lg:p-12">
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-[#6C63FF]/20 via-[#E8B74A]/10 to-transparent blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8B74A]/15 border border-[#E8B74A]/30 text-xs font-mono font-bold text-[#E8B74A]">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Live Upcoming Theatrical Intelligence</span>
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8B74A]/15 border border-[#E8B74A]/30 text-xs font-mono font-bold text-[#E8B74A]">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Live Upcoming Theatrical Intelligence</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
+              Predicting Box Office Hits &amp; Blockbusters Before Release
+            </h1>
+
+            <p className="text-sm sm:text-base text-[#9090AA] leading-relaxed max-w-2xl">
+              CineMetrics forecasts worldwide box office earnings for upcoming theatrical releases after today&apos;s date. Discover projected revenues, best-case vs worst-case outcomes, and what drives success for every film—from Hollywood tentpoles to Pan-Indian spectacles.
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                to="/upcoming"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#E8B74A] to-[#C49A32] text-black font-bold text-sm hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(232,183,74,0.3)]"
+              >
+                <span>Explore Upcoming Radar</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                to="/simulate"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1A1A26] hover:bg-[#2A2A3A] border border-[#2A2A3A] text-white font-semibold text-sm transition-all"
+              >
+                <span>Launch Studio Simulator</span>
+              </Link>
+            </div>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-            Predicting Box Office Hits &amp; Blockbusters Before Release
-          </h1>
-
-          <p className="text-sm sm:text-base text-[#9090AA] leading-relaxed max-w-2xl">
-            CineMetrics forecasts worldwide box office earnings for upcoming theatrical releases after today&apos;s date. Discover projected revenues, best-case vs worst-case outcomes, and what drives success for every film—from Hollywood tentpoles to Pan-Indian spectacles.
-          </p>
-
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link
-              to="/upcoming"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#E8B74A] to-[#C49A32] text-black font-bold text-sm hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(232,183,74,0.3)]"
-            >
-              <span>Explore Upcoming Radar</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-
-            <Link
-              to="/simulate"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1A1A26] hover:bg-[#2A2A3A] border border-[#2A2A3A] text-white font-semibold text-sm transition-all"
-            >
-              <span>Launch Studio Simulator</span>
-            </Link>
+          <div className="hidden lg:flex lg:col-span-4 flex-col gap-3 bg-[#12121B]/80 border border-[#2A2A3A] rounded-2xl p-5 backdrop-blur-md">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#E8B74A] font-bold">
+              What You Can Do Here
+            </p>
+            <div className="space-y-2.5 text-xs text-zinc-300">
+              <Link to="/upcoming" className="flex items-center justify-between p-2.5 rounded-xl bg-[#181824] hover:bg-[#202030] border border-[#2A2A3A] transition-colors">
+                <span>Browse Upcoming Slate</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#E8B74A]" />
+              </Link>
+              <Link to="/compare" className="flex items-center justify-between p-2.5 rounded-xl bg-[#181824] hover:bg-[#202030] border border-[#2A2A3A] transition-colors">
+                <span>Compare Two Films</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#6C63FF]" />
+              </Link>
+              <Link to="/market" className="flex items-center justify-between p-2.5 rounded-xl bg-[#181824] hover:bg-[#202030] border border-[#2A2A3A] transition-colors">
+                <span>Explore Market Trends</span>
+                <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -130,16 +152,16 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <Layers className="w-5 h-5 text-emerald-400" />
             <div>
-              <p className="text-[11px] text-[#9090AA] uppercase font-mono">Uncertainty Coverage</p>
-              <p className="text-lg font-bold text-emerald-400 font-mono">80% Range Guarantee</p>
+              <p className="text-[11px] text-[#9090AA] uppercase font-mono">Forecast Style</p>
+              <p className="text-lg font-bold text-emerald-400 font-mono">Low-to-High Ranges</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             <Zap className="w-5 h-5 text-blue-400" />
             <div>
-              <p className="text-[11px] text-[#9090AA] uppercase font-mono">Query Latency (p95)</p>
-              <p className="text-lg font-bold text-blue-400 font-mono">&lt; 7.0 ms</p>
+              <p className="text-[11px] text-[#9090AA] uppercase font-mono">Markets Covered</p>
+              <p className="text-lg font-bold text-blue-400 font-mono">Hollywood &amp; India</p>
             </div>
           </div>
         </div>

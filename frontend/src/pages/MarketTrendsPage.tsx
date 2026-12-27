@@ -54,12 +54,12 @@ export const MarketTrendsPage: React.FC = () => {
           Global Cinema Market Intelligence
         </h1>
         <p className="text-xs sm:text-sm text-[#9090AA] mt-1">
-          Comparative empirical analysis across Hollywood, Bollywood, Tollywood, and Kollywood release universes.
+          Historical box-office performance across Hollywood, Bollywood, Tollywood, Kollywood, Mollywood, and Sandalwood ({trends.total_films_analyzed} tracked releases).
         </p>
       </div>
 
       {/* Market Segments Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {trends.segments.map((seg) => (
           <div
             key={seg.segment_name}
@@ -87,17 +87,22 @@ export const MarketTrendsPage: React.FC = () => {
                 <span className="font-mono text-white font-semibold">{seg.film_count}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#9090AA]">Commercial Hit Rate:</span>
-                <span className="font-mono text-emerald-400 font-bold">{seg.hit_rate_pct}%</span>
+                <span className="text-[#9090AA]">Hit Rate (2x+ Budget):</span>
+                <span className="font-mono text-emerald-400 font-bold">{seg.hit_rate_pct.toFixed(1)}%</span>
               </div>
             </div>
 
-            {/* Market Share Progress Bar */}
-            <div className="h-1.5 w-full bg-[#15151E] rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#6C63FF] to-[#E8B74A] rounded-full"
-                style={{ width: `${Math.max(5, seg.market_share_pct)}%` }}
-              />
+            {/* Market Share Progress Bar (sqrt-scaled so smaller regional shares remain visible) */}
+            <div className="space-y-1">
+              <div className="h-2 w-full bg-[#15151E] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#6C63FF] to-[#E8B74A] rounded-full"
+                  style={{ width: `${Math.min(100, Math.max(6, Math.sqrt(seg.market_share_pct) * 10))}%` }}
+                />
+              </div>
+              <p className="text-[10px] text-[#5A5A72] font-mono text-right">
+                {seg.market_share_pct.toFixed(1)}% of tracked global gross
+              </p>
             </div>
           </div>
         ))}

@@ -37,39 +37,48 @@ def get_actor_dossier(person_name: str, db: Session = Depends(get_db)):
             detail=f"No released film records found for actor '{clean_name}'.",
         )
 
-    total_gross = sum(m.box_office_gross_usd or 0.0 for m in movies)
-    avg_gross = total_gross / len(movies) if movies else 0.0
+    total_gross = sum(m.box_office_gross_usd or 0.0 for m in movies if (m.box_office_gross_usd or 0.0) > 0)
+    gross_films = [m for m in movies if (m.box_office_gross_usd or 0.0) > 0]
+    avg_gross = total_gross / len(gross_films) if gross_films else 0.0
     avg_inr = round(avg_gross * 83.50 / 10_000_000.0, 2)
 
     credits = []
     hits = 0
+    roi_count = 0
     rois = []
 
     for m in movies:
-        gross = m.box_office_gross_usd or 0.0
-        budget = m.budget_usd or 1.0
-        roi = round(gross / budget, 2)
-        rois.append(roi)
-
-        category = "Hit" if roi >= 2.0 else "Average" if roi >= 1.0 else "Flop"
-        if category in ("Hit", "Super Hit", "Blockbuster"):
-            hits += 1
+        gross = float(m.box_office_gross_usd or 0.0)
+        budget = float(m.budget_usd or 0.0)
+        if gross > 0 and budget > 0:
+            roi = round(gross / budget, 2)
+            rois.append(roi)
+            roi_count += 1
+            category = "Hit" if roi >= 2.0 else "Average" if roi >= 1.0 else "Flop"
+            if category in ("Hit", "Super Hit", "Blockbuster"):
+                hits += 1
+        elif gross > 0:
+            roi = 0.0
+            category = "Released"
+        else:
+            roi = 0.0
+            category = "Pending"
 
         credits.append(
             FilmCredit(
                 title=m.primary_title,
                 year=m.release_year or (int(m.release_date[:4]) if m.release_date and m.release_date[:4].isdigit() else 0),
                 gross_usd=gross,
-                gross_formatted_usd=f"${gross/1e6:.1f}M",
+                gross_formatted_usd=f"${gross/1e6:.1f}M" if gross > 0 else "Pending",
                 roi_multiplier=roi,
                 success_category=category,
             )
         )
 
-    hit_rate = round(hits / max(len(movies), 1), 2)
-    median_roi = round(sorted(rois)[len(rois) // 2], 2) if rois else 1.0
+    hit_rate = round(hits / max(roi_count, 1), 2) if roi_count > 0 else 0.0
+    median_roi = round(sorted(rois)[len(rois) // 2], 2) if rois else 0.0
 
-    star_tier = "Tier-1 Megastar" if avg_gross >= 100_000_000 else "A-List Commercial Draw" if avg_gross >= 40_000_000 else "Established Lead"
+    star_tier = "Top Box-Office Star" if avg_gross >= 100_000_000 else "Leading Commercial Draw" if avg_gross >= 40_000_000 else "Established Lead"
 
     return TalentDossierResponse(
         person_name=clean_name,
@@ -103,38 +112,47 @@ def get_director_dossier(person_name: str, db: Session = Depends(get_db)):
             detail=f"No released film records found for director '{clean_name}'.",
         )
 
-    total_gross = sum(m.box_office_gross_usd or 0.0 for m in movies)
-    avg_gross = total_gross / len(movies) if movies else 0.0
+    total_gross = sum(m.box_office_gross_usd or 0.0 for m in movies if (m.box_office_gross_usd or 0.0) > 0)
+    gross_films = [m for m in movies if (m.box_office_gross_usd or 0.0) > 0]
+    avg_gross = total_gross / len(gross_films) if gross_films else 0.0
     avg_inr = round(avg_gross * 83.50 / 10_000_000.0, 2)
 
     credits = []
     hits = 0
+    roi_count = 0
     rois = []
 
     for m in movies:
-        gross = m.box_office_gross_usd or 0.0
-        budget = m.budget_usd or 1.0
-        roi = round(gross / budget, 2)
-        rois.append(roi)
-
-        category = "Hit" if roi >= 2.0 else "Average" if roi >= 1.0 else "Flop"
-        if category in ("Hit", "Super Hit", "Blockbuster"):
-            hits += 1
+        gross = float(m.box_office_gross_usd or 0.0)
+        budget = float(m.budget_usd or 0.0)
+        if gross > 0 and budget > 0:
+            roi = round(gross / budget, 2)
+            rois.append(roi)
+            roi_count += 1
+            category = "Hit" if roi >= 2.0 else "Average" if roi >= 1.0 else "Flop"
+            if category in ("Hit", "Super Hit", "Blockbuster"):
+                hits += 1
+        elif gross > 0:
+            roi = 0.0
+            category = "Released"
+        else:
+            roi = 0.0
+            category = "Pending"
 
         credits.append(
             FilmCredit(
                 title=m.primary_title,
                 year=m.release_year or (int(m.release_date[:4]) if m.release_date and m.release_date[:4].isdigit() else 0),
                 gross_usd=gross,
-                gross_formatted_usd=f"${gross/1e6:.1f}M",
+                gross_formatted_usd=f"${gross/1e6:.1f}M" if gross > 0 else "Pending",
                 roi_multiplier=roi,
                 success_category=category,
             )
         )
 
-    hit_rate = round(hits / max(len(movies), 1), 2)
-    median_roi = round(sorted(rois)[len(rois) // 2], 2) if rois else 1.0
-    pedigree_tier = "Elite Auteur / Tentpole Director" if avg_gross >= 150_000_000 else "Proven Commercial Director" if avg_gross >= 50_000_000 else "Mid-Budget Filmmaker"
+    hit_rate = round(hits / max(roi_count, 1), 2) if roi_count > 0 else 0.0
+    median_roi = round(sorted(rois)[len(rois) // 2], 2) if rois else 0.0
+    pedigree_tier = "Top Box-Office Director" if avg_gross >= 150_000_000 else "Proven Commercial Director" if avg_gross >= 50_000_000 else "Independent & Mid-Budget Director"
 
     return TalentDossierResponse(
         person_name=clean_name,
@@ -158,16 +176,16 @@ def get_market_trends(db: Session = Depends(get_db)):
     """
     movies = db.query(Movie).filter(Movie.is_released == True).all()
 
-    segments = ["Hollywood", "Bollywood", "Tollywood", "Kollywood"]
+    segments = ["Hollywood", "Bollywood", "Tollywood", "Kollywood", "Mollywood", "Sandalwood"]
     segment_data = {}
 
     for s in segments:
-        segment_data[s] = {"count": 0, "gross": 0.0, "budget": 0.0, "hits": 0}
+        segment_data[s] = {"count": 0, "budget_count": 0, "gross": 0.0, "budget": 0.0, "hits": 0, "roi_count": 0}
 
     total_gross_all = 0.0
     for m in movies:
-        gross = m.box_office_gross_usd or 0.0
-        budget = m.budget_usd or 0.0
+        gross = float(m.box_office_gross_usd or 0.0)
+        budget = float(m.budget_usd or 0.0)
         total_gross_all += gross
 
         ind = (m.industry or "Hollywood").title()
@@ -175,9 +193,13 @@ def get_market_trends(db: Session = Depends(get_db)):
             if s.lower() in ind.lower():
                 segment_data[s]["count"] += 1
                 segment_data[s]["gross"] += gross
-                segment_data[s]["budget"] += budget
-                if budget > 0 and (gross / budget) >= 2.0:
-                    segment_data[s]["hits"] += 1
+                if budget > 0:
+                    segment_data[s]["budget"] += budget
+                    segment_data[s]["budget_count"] += 1
+                    if gross > 0:
+                        segment_data[s]["roi_count"] += 1
+                        if (gross / budget) >= 2.0:
+                            segment_data[s]["hits"] += 1
                 break
 
     output_segments = []
@@ -185,8 +207,8 @@ def get_market_trends(db: Session = Depends(get_db)):
         data = segment_data[s]
         count = data["count"]
         gross = data["gross"]
-        avg_budget = data["budget"] / max(count, 1)
-        hit_pct = round((data["hits"] / max(count, 1)) * 100.0, 1)
+        avg_budget = data["budget"] / max(data["budget_count"], 1) if data["budget_count"] > 0 else 0.0
+        hit_pct = round((data["hits"] / max(data["roi_count"], 1)) * 100.0, 1) if data["roi_count"] > 0 else 0.0
         mkt_share = round((gross / max(total_gross_all, 1.0)) * 100.0, 1)
 
         output_segments.append(
@@ -195,14 +217,14 @@ def get_market_trends(db: Session = Depends(get_db)):
                 film_count=count,
                 total_box_office_usd=round(gross, 2),
                 total_box_office_formatted=f"${gross/1e6:,.1f}M",
-                average_budget_formatted=f"${avg_budget/1e6:.1f}M",
+                average_budget_formatted=f"${avg_budget/1e6:.1f}M" if avg_budget > 0 else "N/A",
                 hit_rate_pct=hit_pct,
                 market_share_pct=mkt_share,
             )
         )
 
     return MarketTrendResponse(
-        reporting_period="Historical Canonical Catalog (Unified)",
+        reporting_period="Historical Released Catalog",
         total_films_analyzed=len(movies),
         segments=output_segments,
     )

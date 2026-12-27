@@ -46,29 +46,29 @@ def _build_upcoming_item(m: Movie, p: Optional[Prediction], b: Optional[DigitalB
     # Temporal stage assignment strictly governed by days to release
     if days_to_release is not None and 0 < days_to_release <= 7:
         is_stage4 = True
-        lifecycle_stage = "Stage 4: Advance Pre-Sales Active"
-        status_badge = "Stage 4 (R² ≥ 0.925)"
+        lifecycle_stage = "Release Week (Pre-Sales)"
+        status_badge = "Release Week"
         readiness_score = max(p.readiness_score if p else 0, 96)
         pess_usd = p.pessimistic_bound_80_usd if (p and p.pessimistic_bound_80_usd) else exp_usd * 0.914
         opt_usd = p.optimistic_bound_80_usd if (p and p.optimistic_bound_80_usd) else exp_usd * 1.086
     elif days_to_release is not None and 7 < days_to_release <= 30:
         is_stage4 = False
-        lifecycle_stage = "Stage 3: Pre-Release Marketing Blitz"
-        status_badge = "Stage 3 Multi-Modal"
+        lifecycle_stage = "Final Month Campaign"
+        status_badge = "Final Month"
         readiness_score = min(max(p.readiness_score if p else 0, 82), 89)
         pess_usd = p.pessimistic_bound_80_usd if (p and p.pessimistic_bound_80_usd) else exp_usd * 0.80
         opt_usd = p.optimistic_bound_80_usd if (p and p.optimistic_bound_80_usd) else exp_usd * 1.20
     elif days_to_release is not None and 30 < days_to_release <= 90:
         is_stage4 = False
-        lifecycle_stage = "Stage 2: Teaser & Trailer Campaign"
-        status_badge = "Stage 2 Preliminary"
+        lifecycle_stage = "Trailer & Buzz Phase"
+        status_badge = "Trailer Live"
         readiness_score = min(max(p.readiness_score if p else 0, 68), 79)
         pess_usd = p.pessimistic_bound_80_usd if (p and p.pessimistic_bound_80_usd) else exp_usd * 0.70
         opt_usd = p.optimistic_bound_80_usd if (p and p.optimistic_bound_80_usd) else exp_usd * 1.30
     else:
         is_stage4 = False
-        lifecycle_stage = "Stage 1: Announcement Prior"
-        status_badge = "Stage 1 Prior"
+        lifecycle_stage = "Early Outlook"
+        status_badge = "Early Forecast"
         readiness_score = min(max(p.readiness_score if p else 0, 50), 65)
         pess_usd = p.pessimistic_bound_80_usd if (p and p.pessimistic_bound_80_usd) else exp_usd * 0.58
         opt_usd = p.optimistic_bound_80_usd if (p and p.optimistic_bound_80_usd) else exp_usd * 1.42
@@ -145,11 +145,11 @@ def get_upcoming_movies(
         if "4" in sf:
             items = [it for it in items if it.is_stage4_active]
         elif "3" in sf:
-            items = [it for it in items if "Stage 3" in it.lifecycle_stage]
+            items = [it for it in items if it.days_to_release is not None and 7 < it.days_to_release <= 30]
         elif "2" in sf:
-            items = [it for it in items if "Stage 2" in it.lifecycle_stage]
+            items = [it for it in items if it.days_to_release is not None and 30 < it.days_to_release <= 90]
         elif "1" in sf:
-            items = [it for it in items if "Stage 1" in it.lifecycle_stage]
+            items = [it for it in items if it.days_to_release is None or it.days_to_release > 90]
 
     # In-memory sorting
     if sort_by == "forecast":
@@ -188,11 +188,18 @@ def get_upcoming_dashboard(db: Session = Depends(get_db)):
     # 2. Highest Digital Buzz
     high_buzz = sorted(all_items, key=lambda x: x.buzz_score, reverse=True)[:6]
 
-    # 3. High Risk Tentpoles (Budget > $40M, risk High or Critical)
-    high_risk = [
+    # 3. High Risk Tentpoles (Budget > $20M, ranked by lowest expected ROI / highest downside risk)
+    high_risk_candidates = [
         item for item in all_items
-        if item.budget_usd >= 40_000_000 or "High" in item.risk_assessment_tier or "Critical" in item.risk_assessment_tier
-    ][:6]
+        if item.budget_usd >= 20_000_000 and (
+            "High" in item.risk_assessment_tier
+            or "Critical" in item.risk_assessment_tier
+            or "Elevated" in item.risk_assessment_tier
+            or (item.expected_gross_usd / max(item.budget_usd, 1.0)) < 2.2
+        )
+    ]
+    high_risk_candidates.sort(key=lambda x: x.expected_gross_usd / max(x.budget_usd, 1.0))
+    high_risk = high_risk_candidates[:6]
 
     # 4. Sleeper Breakouts (Budget < $25M, Expected Gross > $50M)
     sleepers = [

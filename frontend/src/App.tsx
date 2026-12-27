@@ -67,14 +67,14 @@ const MainLayout: React.FC = () => {
         <footer className="border-t border-[#2A2A3A]/60 py-8 px-4 text-center text-xs text-[#5A5A72] bg-[#0A0A0F]/80">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <p>
-              © {new Date().getFullYear()} CineMetrics AI. Engineered for Cinema Intelligence, Empirical Research &amp; Risk Attribution.
+              © {new Date().getFullYear()} CineMetrics. Pre-Release Box-Office Forecasting &amp; Risk Intelligence.
             </p>
             <div className="flex items-center gap-4 text-[#9090AA]">
-              <span>Ensemble v1.1.0-Stacked</span>
+              <span>Low-to-High Revenue Ranges</span>
               <span>•</span>
-              <span>TreeSHAP Exact Additivity</span>
+              <span>Transparent Factor Breakdown</span>
               <span>•</span>
-              <span>Split Conformal Uncertainty</span>
+              <span>Global &amp; Indian Cinema</span>
             </div>
           </div>
         </footer>

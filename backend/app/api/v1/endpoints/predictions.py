@@ -151,25 +151,25 @@ def get_movie_prediction(movie_id: str, db: Session = Depends(get_db)):
     is_stage4 = False
 
     if movie.is_released or (days_to_release is not None and days_to_release <= 0):
-        stage = "Concluded Run / Audited Actuals"
-        status_badge = "Audited Actuals"
+        stage = "Released"
+        status_badge = "Released"
         readiness_score = 100
     elif days_to_release is not None and 0 < days_to_release <= 7:
-        stage = "Stage 4: Advance Pre-Sales Active"
-        status_badge = "Stage 4 (R² ≥ 0.925)"
+        stage = "Release Week (Pre-Sales)"
+        status_badge = "Release Week"
         readiness_score = max(readiness_score, 96)
         is_stage4 = True
     elif days_to_release is not None and 7 < days_to_release <= 30:
-        stage = "Stage 3: Pre-Release Marketing Blitz"
-        status_badge = "Stage 3 Multi-Modal"
+        stage = "Final Month Campaign"
+        status_badge = "Final Month"
         readiness_score = min(max(readiness_score, 82), 89)
     elif days_to_release is not None and 30 < days_to_release <= 90:
-        stage = "Stage 2: Teaser & Trailer Campaign"
-        status_badge = "Stage 2 Preliminary"
+        stage = "Trailer & Buzz Phase"
+        status_badge = "Trailer Live"
         readiness_score = min(max(readiness_score, 68), 79)
     else:
-        stage = "Stage 1: Announcement Prior"
-        status_badge = "Stage 1 Prior"
+        stage = "Early Outlook"
+        status_badge = "Early Forecast"
         readiness_score = min(max(readiness_score, 50), 65)
 
     stage4_details = None
@@ -188,7 +188,26 @@ def get_movie_prediction(movie_id: str, db: Session = Depends(get_db)):
         try:
             success_probs = json.loads(prediction.success_probabilities)
         except Exception:
-            success_probs = {prediction.success_category: 1.0}
+            success_probs = {}
+
+    # Always keep the displayed verdict consistent with the highest-probability tier
+    valid_tiers = {"Disaster", "Flop", "Below Average", "Average", "Hit", "Super Hit", "Blockbuster"}
+    if isinstance(success_probs, dict) and len(success_probs) > 0:
+        predicted_verdict = max(success_probs.items(), key=lambda kv: float(kv[1] or 0.0))[0]
+    elif prediction.success_category in valid_tiers:
+        predicted_verdict = prediction.success_category
+        success_probs = {predicted_verdict: 1.0}
+    else:
+        ratio = (prediction.expected_gross_usd or 0.0) / max(movie.budget_usd or 1.0, 1.0)
+        predicted_verdict = (
+            "Blockbuster" if ratio >= 3.0 else
+            "Super Hit" if ratio >= 2.5 else
+            "Hit" if ratio >= 2.0 else
+            "Average" if ratio >= 1.2 else
+            "Below Average" if ratio >= 0.8 else
+            "Flop"
+        )
+        success_probs = {predicted_verdict: 1.0}
 
     exp_usd = prediction.expected_gross_usd
     exp_inr = prediction.expected_gross_inr_crores
@@ -221,7 +240,7 @@ def get_movie_prediction(movie_id: str, db: Session = Depends(get_db)):
             conformal_confidence=prediction.conformal_confidence or 0.80,
         ),
         success_classification=SuccessClassification(
-            predicted_category=prediction.success_category,
+            predicted_category=predicted_verdict,
             probabilities=success_probs,
         ),
         financial_risk=FinancialRiskAudit(

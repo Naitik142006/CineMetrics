@@ -215,25 +215,30 @@ class AdvanceBookingEngine:
 
         source_labels = {
             "verified_ticketing": "Verified Ticketing Feed",
-            "live_demand_proxy": "Automatic Live Demand Signals (YouTube + TMDB + Early Reviews)",
-            "manual_override": "Manual Pre-Sale Simulation",
+            "live_demand_proxy": "Automatic Live Signals (Trailer Views, Online Buzz & Early Reviews)",
+            "manual_override": "Manual Pre-Sale Estimate",
         }
         source_label = source_labels.get(signal_source, "Release-Week Signals")
         volume_phrase = (
             f"{advance_tickets_sold:,} confirmed advance tickets"
             if signal_source != "live_demand_proxy"
-            else f"~{advance_tickets_sold:,} demand-indexed advance tickets"
+            else f"~{advance_tickets_sold:,} estimated advance tickets"
         )
         critic_phrase = (
-            f" Early critic consensus is {critic_score_pct:.0f}% positive."
+            f" Early critic reviews are {critic_score_pct:.0f}% positive;"
             if critic_score_pct is not None
             else ""
         )
+        time_phrase = (
+            f"about {max(1, round(hours_to_release / 24))} day(s) before release"
+            if hours_to_release >= 24
+            else f"about {hours_to_release} hours before release"
+        )
 
         return {
-            "prediction_stage": "Stage 4: Advance Booking Velocity (Release Eve)",
+            "prediction_stage": "Release Week (Pre-Sales)",
             "readiness_score": 98 if signal_source != "live_demand_proxy" else 94,
-            "status_badge": "High-Precision Final Forecast",
+            "status_badge": "Release-Week Live Forecast",
             "model_version": "catboost_bayesian_stage4_v1",
             "hours_to_release": hours_to_release,
             "advance_tickets_sold": advance_tickets_sold,
@@ -274,9 +279,9 @@ class AdvanceBookingEngine:
                 "impact": "Neutral" if wom_multiplier == 1.0 else ("Positive Legs Extension" if wom_multiplier > 1.0 else "Front-Loaded Accelerated Decay"),
             },
             "summary_narrative": (
-                f"Stage 4 Update ({source_label}): With {volume_phrase} at T-{hours_to_release}h "
-                f"across {screen_count:,} screens ({occupancy_rate_opening_day_pct}% projected Day 1 occupancy),{critic_phrase} "
-                f"Bayesian updating reduced uncertainty by {uncertainty_reduction_pct}% and calibrated the lifetime forecast to "
+                f"Based on {source_label}: with {volume_phrase} {time_phrase} "
+                f"across {screen_count:,} screens ({occupancy_rate_opening_day_pct}% projected opening-day occupancy),{critic_phrase} "
+                f"the expected forecast narrows by {uncertainty_reduction_pct}% to "
                 f"${posterior_expected_gross_usd / 1_000_000:.1f}M USD (₹{posterior_expected_gross_inr_cr:,.1f} Cr)."
             ),
         }

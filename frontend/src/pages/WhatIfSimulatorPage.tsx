@@ -23,7 +23,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
   useEffect(() => {
     async function loadCandidates() {
       try {
-        const list = await apiService.getUpcomingMovies({ limit: 30 });
+        const list = await apiService.getUpcomingMovies({ limit: 150 });
         setUpcomingMovies(list);
         if (list.length > 0) {
           const first = list[0];
@@ -100,13 +100,13 @@ export const WhatIfSimulatorPage: React.FC = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#E8B74A] uppercase tracking-wider mb-1">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>In-Memory Counterfactual Perturbation (&lt;50ms)</span>
+          <span>Interactive Scenario Testing</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
           Studio What-If Scenario Simulator
         </h1>
         <p className="text-xs sm:text-sm text-[#9090AA] mt-1">
-          Stress-test production budgets, director changes, star power swaps, and digital viral campaigns before capital commitment.
+          Test how different production budgets, directors, lead stars, and trailer hype could change a movie&apos;s box-office outlook.
         </p>
       </div>
 
@@ -115,13 +115,15 @@ export const WhatIfSimulatorPage: React.FC = () => {
         <div className="lg:col-span-5 glass-panel rounded-3xl p-6 border border-[#2A2A3A] space-y-6">
           <div className="flex items-center gap-2 text-sm font-bold text-white border-b border-[#2A2A3A] pb-3">
             <Sliders className="w-4 h-4 text-[#6C63FF]" />
-            <span>Simulation Parameters</span>
+            <span>Scenario Controls</span>
           </div>
 
           {/* Select Base Movie */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#9090AA]">Select Base Upcoming Release</label>
+            <label htmlFor="sim-base-movie" className="text-xs font-semibold text-[#9090AA]">Select Upcoming Release</label>
             <select
+              id="sim-base-movie"
+              name="baseMovie"
               value={selectedMovieId}
               onChange={(e) => handleMovieChange(e.target.value)}
               className="w-full bg-[#15151E] border border-[#2A2A3A] text-xs text-white rounded-xl p-3 focus:outline-none focus:border-[#6C63FF]"
@@ -137,32 +139,36 @@ export const WhatIfSimulatorPage: React.FC = () => {
           {/* Budget Slider */}
           <div className="space-y-2">
             <div className="flex justify-between items-center text-xs">
-              <span className="text-[#9090AA]">Production Budget Override</span>
+              <label htmlFor="sim-budget" className="text-[#9090AA]">Production Budget</label>
               <span className="font-mono font-bold text-[#E8B74A]">
                 {formatCurrency(budgetUsd, currency)}
               </span>
             </div>
             <input
+              id="sim-budget"
+              name="budget"
               type="range"
               min={5_000_000}
               max={300_000_000}
-              step={5_000_000}
+              step={1_000_000}
               value={budgetUsd}
               onChange={(e) => setBudgetUsd(Number(e.target.value))}
               className="w-full accent-[#E8B74A] cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-[#5A5A72] font-mono">
-              <span>$5M</span>
-              <span>$150M</span>
-              <span>$300M</span>
+              <span>{formatCurrency(5_000_000, currency)}</span>
+              <span>{formatCurrency(150_000_000, currency)}</span>
+              <span>{formatCurrency(300_000_000, currency)}</span>
             </div>
           </div>
 
           {/* Director Swap */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#9090AA]">Director Pedigree Swap</label>
+            <label htmlFor="sim-director" className="text-xs font-semibold text-[#9090AA]">Director</label>
             <div className="flex gap-2">
               <input
+                id="sim-director"
+                name="director"
                 type="text"
                 value={director}
                 onChange={(e) => setDirector(e.target.value)}
@@ -170,6 +176,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
                 className="flex-1 bg-[#15151E] border border-[#2A2A3A] text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:border-[#6C63FF]"
               />
               <select
+                aria-label="Quick pick director"
                 onChange={(e) => e.target.value && setDirector(e.target.value)}
                 className="bg-[#15151E] border border-[#2A2A3A] text-xs text-[#9090AA] rounded-xl px-2 focus:outline-none"
               >
@@ -185,9 +192,11 @@ export const WhatIfSimulatorPage: React.FC = () => {
 
           {/* Lead Actor Swap */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#9090AA]">Lead Star Power Swap</label>
+            <label htmlFor="sim-actor" className="text-xs font-semibold text-[#9090AA]">Lead Star</label>
             <div className="flex gap-2">
               <input
+                id="sim-actor"
+                name="leadActor"
                 type="text"
                 value={leadActor}
                 onChange={(e) => setLeadActor(e.target.value)}
@@ -195,6 +204,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
                 className="flex-1 bg-[#15151E] border border-[#2A2A3A] text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:border-[#6C63FF]"
               />
               <select
+                aria-label="Quick pick lead actor"
                 onChange={(e) => e.target.value && setLeadActor(e.target.value)}
                 className="bg-[#15151E] border border-[#2A2A3A] text-xs text-[#9090AA] rounded-xl px-2 focus:outline-none"
               >
@@ -211,12 +221,14 @@ export const WhatIfSimulatorPage: React.FC = () => {
           {/* Simulated Trailer Views */}
           <div className="space-y-2">
             <div className="flex justify-between items-center text-xs">
-              <span className="text-[#9090AA]">Simulated 24h Trailer Views</span>
+              <label htmlFor="sim-views" className="text-[#9090AA]">Expected 24h Trailer Views</label>
               <span className="font-mono font-bold text-white">
                 {(trailerViews / 1_000_000).toFixed(1)}M Views
               </span>
             </div>
             <input
+              id="sim-views"
+              name="trailerViews"
               type="range"
               min={1_000_000}
               max={80_000_000}
@@ -230,12 +242,14 @@ export const WhatIfSimulatorPage: React.FC = () => {
           {/* Sentiment Polarity */}
           <div className="space-y-2">
             <div className="flex justify-between items-center text-xs">
-              <span className="text-[#9090AA]">Audience Sentiment Polarity</span>
+              <label htmlFor="sim-sentiment" className="text-[#9090AA]">Audience Mood</label>
               <span className="font-mono font-bold text-emerald-400">
                 {(sentimentPolarity * 100).toFixed(0)}% Positive
               </span>
             </div>
             <input
+              id="sim-sentiment"
+              name="sentiment"
               type="range"
               min={-0.5}
               max={1.0}
@@ -257,7 +271,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-black" />
-                <span>Evaluate Counterfactual Scenario</span>
+                <span>Preview Scenario</span>
               </>
             )}
           </button>
@@ -269,10 +283,10 @@ export const WhatIfSimulatorPage: React.FC = () => {
             <div className="glass-panel rounded-3xl p-12 text-center text-[#9090AA] flex flex-col items-center justify-center min-h-[450px]">
               <Sliders className="w-12 h-12 text-[#5A5A72] mb-3 animate-pulse" />
               <p className="text-base font-semibold text-white mb-1">
-                Awaiting Simulation Execution
+                Ready to Test a Scenario
               </p>
               <p className="text-xs max-w-sm">
-                Adjust the parameters on the left and click "Evaluate Counterfactual Scenario" to calculate instantaneous revenue deltas.
+                Adjust any settings on the left and click &ldquo;Preview Scenario&rdquo; to see how the box-office forecast changes.
               </p>
             </div>
           ) : (
@@ -281,10 +295,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
               <div className="glass-card rounded-2xl p-6 border border-[#E8B74A]/40 space-y-3 relative overflow-hidden">
                 <div className="flex items-center justify-between">
                   <span className="text-xs uppercase font-mono font-bold text-[#E8B74A]">
-                    Executive Strategic Verdict
-                  </span>
-                  <span className="text-[11px] font-mono text-[#9090AA]">
-                    Evaluated in {simulationResult.execution_latency_ms} ms
+                    Scenario Summary
                   </span>
                 </div>
 
@@ -308,17 +319,17 @@ export const WhatIfSimulatorPage: React.FC = () => {
                 {/* Baseline Scenario */}
                 <div className="glass-card rounded-2xl p-5 border border-[#2A2A3A] space-y-3">
                   <span className="text-[11px] px-2.5 py-0.5 rounded bg-[#15151E] text-[#9090AA] font-mono">
-                    Baseline Production
+                    Current Plan
                   </span>
                   <div>
-                    <p className="text-xs text-[#9090AA]">Expected Gross</p>
+                    <p className="text-xs text-[#9090AA]">Projected Gross</p>
                     <p className="text-2xl font-extrabold font-mono text-zinc-300">
                       {formatCurrency(simulationResult.baseline_scenario.expected_gross_usd, currency)}
                     </p>
                   </div>
                   <div className="space-y-1.5 pt-2 border-t border-[#2A2A3A]/60 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-[#9090AA]">P(Break-Even):</span>
+                      <span className="text-[#9090AA]">Break-Even Chance:</span>
                       <span className="font-mono text-white">
                         {(simulationResult.baseline_scenario.prob_break_even * 100).toFixed(0)}%
                       </span>
@@ -336,7 +347,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
                 <div className="glass-card rounded-2xl p-5 border border-[#6C63FF]/50 space-y-3 bg-[#1A1A26]/80">
                   <div className="flex justify-between items-center">
                     <span className="text-[11px] px-2.5 py-0.5 rounded bg-[#6C63FF]/20 text-[#6C63FF] font-mono font-bold">
-                      Perturbed Scenario
+                      Updated Scenario
                     </span>
                     <span
                       className={`text-xs font-mono font-bold ${
@@ -359,7 +370,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
 
                   <div className="space-y-1.5 pt-2 border-t border-[#2A2A3A]/60 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-[#9090AA]">P(Break-Even):</span>
+                      <span className="text-[#9090AA]">Break-Even Chance:</span>
                       <span className="font-mono text-emerald-400 font-bold">
                         {(simulationResult.simulated_scenario.prob_break_even * 100).toFixed(0)}%
                       </span>

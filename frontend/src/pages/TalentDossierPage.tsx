@@ -87,7 +87,10 @@ export const TalentDossierPage: React.FC = () => {
             </h1>
 
             <p className="text-xs text-[#9090AA] font-mono">
-              Tracked across {dossier.total_films_tracked} canonical theatrical releases
+              Tracked across {dossier.total_films_tracked} theatrical releases
+              {dossier.filmography_highlights.length < dossier.total_films_tracked
+                ? ` • Showing latest ${dossier.filmography_highlights.length}`
+                : ''}
             </p>
           </div>
 
@@ -132,14 +135,17 @@ export const TalentDossierPage: React.FC = () => {
             <div key={idx} className="py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
                 <span className="font-bold text-white text-sm block">{film.title}</span>
-                <span className="text-[#9090AA]">{film.year} • Multiplier: {film.roi_multiplier}x</span>
+                <span className="text-[#9090AA]">
+                  {film.year}
+                  {film.roi_multiplier > 0 ? ` • Return: ${film.roi_multiplier}x` : ''}
+                </span>
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-xs px-2.5 py-1 rounded bg-[#1A1A26] border border-[#2A2A3A] text-zinc-300">
                   {film.success_category}
                 </span>
                 <span className="font-mono font-bold text-white text-sm">
-                  {formatCurrency(film.gross_usd, currency)}
+                  {film.gross_usd > 0 ? formatCurrency(film.gross_usd, currency) : 'Pending'}
                 </span>
               </div>
             </div>

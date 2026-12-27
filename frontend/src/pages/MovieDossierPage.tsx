@@ -204,11 +204,11 @@ export const MovieDossierPage: React.FC = () => {
     <div className="space-y-8 pb-20">
       {/* Back button */}
       <Link
-        to="/upcoming"
+        to={movie.is_released ? '/' : '/upcoming'}
         className="inline-flex items-center gap-2 text-xs font-semibold text-[#9090AA] hover:text-white transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Back to Upcoming Radar</span>
+        <span>{movie.is_released ? 'Back to Dashboard' : 'Back to Upcoming Radar'}</span>
       </Link>
 
       {/* Dossier Header Banner */}
@@ -253,15 +253,15 @@ export const MovieDossierPage: React.FC = () => {
                   Theatrical Pre-Release
                 </span>
               )}
-              {prediction && (
+              {prediction && !movie.is_released && (
                 <span
-                  title={`${prediction.prediction_stage} • Readiness: ${confidenceScore}/100`}
+                  title={`${prediction.prediction_stage} • Confidence: ${confidenceScore}%`}
                   className={`text-xs font-mono font-bold px-3 py-1 rounded-full border flex items-center gap-1.5 ${
-                    prediction.is_stage4_active || (prediction.days_to_release !== undefined && prediction.days_to_release <= 7)
+                    prediction.is_stage4_active || (prediction.days_to_release !== undefined && prediction.days_to_release > 0 && prediction.days_to_release <= 7)
                       ? 'bg-purple-950/80 border-purple-500/60 text-purple-300 shadow-md shadow-purple-500/20'
-                      : prediction.days_to_release !== undefined && prediction.days_to_release <= 30
+                      : prediction.days_to_release !== undefined && prediction.days_to_release > 0 && prediction.days_to_release <= 30
                       ? 'bg-blue-950/80 border-blue-500/50 text-blue-300'
-                      : prediction.days_to_release !== undefined && prediction.days_to_release <= 90
+                      : prediction.days_to_release !== undefined && prediction.days_to_release > 0 && prediction.days_to_release <= 90
                       ? 'bg-amber-950/80 border-amber-500/50 text-amber-300'
                       : 'bg-zinc-900 border-zinc-700 text-zinc-300'
                   }`}
@@ -269,7 +269,9 @@ export const MovieDossierPage: React.FC = () => {
                   <Sparkles className="w-3 h-3" />
                   <span>
                     {prediction.prediction_stage}
-                    {prediction.days_to_release !== undefined ? ` (T-${prediction.days_to_release}d)` : ''}
+                    {prediction.days_to_release !== undefined && prediction.days_to_release > 0
+                      ? ` • Opens in ${prediction.days_to_release}d`
+                      : ''}
                   </span>
                 </span>
               )}
@@ -337,24 +339,40 @@ export const MovieDossierPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Prominent Executive AI Summary Box */}
+      {/* Prominent Executive Summary Box */}
       {prediction && (
         <div className="glass-card rounded-2xl p-5 sm:p-6 border border-[#E8B74A]/40 bg-gradient-to-r from-[#1A1A26] to-[#15151E] space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-[#E8B74A]">
             <Award className="w-4 h-4 text-[#E8B74A]" />
-            <span>AI Executive Verdict Summary</span>
+            <span>{movie.is_released ? 'Released Film Summary' : 'Forecast Summary'}</span>
           </div>
           <p className="text-sm text-zinc-200 leading-relaxed">
-            {prediction.forecast.expected_gross_usd > movie.budget_usd * 2.5 ? (
+            {movie.is_released ? (
+              movie.box_office_gross_usd && movie.box_office_gross_usd > 0 ? (
+                <>
+                  <strong className="text-white">{movie.primary_title}</strong> has been released in theaters with a reported box-office gross of{' '}
+                  <strong className="text-[#E8B74A]">
+                    {formatCurrency(movie.box_office_gross_usd, currency)}
+                  </strong>
+                  {movie.budget_usd > 0
+                    ? ` against a reported budget of ${formatCurrency(movie.budget_usd, currency)}.`
+                    : '.'}
+                </>
+              ) : (
+                <>
+                  <strong className="text-white">{movie.primary_title}</strong> has concluded its theatrical release date. Verified final box-office actuals are currently pending.
+                </>
+              )
+            ) : prediction.forecast.expected_gross_usd > movie.budget_usd * 2.5 ? (
               <>
                 <strong className="text-white">{movie.primary_title}</strong> is projected to be a{' '}
-                <span className="text-[#E8B74A] font-bold">highly profitable commercial winner</span>,
+                <span className="text-[#E8B74A] font-bold">strong commercial performer</span>,
                 with an estimated worldwide box office of{' '}
                 <strong className="text-white">
                   {formatCurrency(prediction.forecast.expected_gross_usd, currency)}
                 </strong>
                 . Against an estimated budget of {formatCurrency(movie.budget_usd, currency)}, it is
-                positioned to comfortably generate healthy theatrical profits.
+                positioned to comfortably generate healthy theatrical returns.
               </>
             ) : (
               <>
@@ -363,23 +381,24 @@ export const MovieDossierPage: React.FC = () => {
                   {formatCurrency(prediction.forecast.expected_gross_usd, currency)}
                 </strong>{' '}
                 worldwide against a budget of {formatCurrency(movie.budget_usd, currency)}. Meeting its
-                break-even hurdle will depend heavily on opening weekend critical reviews and positive
-                social sentiment.
+                break-even target will depend heavily on opening-weekend word of mouth and audience reception.
               </>
             )}
           </p>
           <div className="flex flex-wrap items-center gap-4 text-xs text-[#9090AA] pt-1">
+            {movie.budget_usd > 0 && (
+              <span>
+                <strong className="text-zinc-300">Estimated Break-Even:</strong> {formatCurrency(movie.budget_usd * 2.2, currency)}
+              </span>
+            )}
             <span>
-              🎯 <strong className="text-zinc-300">Target Break-Even:</strong> {formatCurrency(movie.budget_usd * 2.2, currency)}
-            </span>
-            <span>
-              📈 <strong className="text-zinc-300">Break-Even Probability:</strong>{' '}
+              <strong className="text-zinc-300">Break-Even Chance:</strong>{' '}
               <span className="text-emerald-400 font-bold">
                 {(prediction.financial_risk.prob_break_even * 100).toFixed(0)}%
               </span>
             </span>
             <span>
-              🌟 <strong className="text-zinc-300">Predicted Verdict:</strong>{' '}
+              <strong className="text-zinc-300">{movie.is_released ? 'Commercial Tier:' : 'Most Likely Outcome:'}</strong>{' '}
               <span className="text-[#E8B74A] font-bold">
                 {prediction.success_classification.predicted_category}
               </span>
@@ -490,15 +509,14 @@ export const MovieDossierPage: React.FC = () => {
         </div>
       )}
 
-      {/* TreeSHAP Explainability Section */}
+      {/* Factor Explainability Section */}
       {explanation && (
         <SHAPWaterfall
           baseRevenueUsd={explanation.base_value_usd}
           finalRevenueUsd={explanation.final_predicted_revenue_usd}
+          displayedExpectedUsd={prediction?.forecast.expected_gross_usd}
           positiveFactors={explanation.top_positive_factors}
           negativeFactors={explanation.top_negative_factors}
-          additivityVerified={explanation.additivity_axiom_verified}
-          additivityError={explanation.additivity_error}
           narrativeSummary={explanation.narrative_summary}
         />
       )}
@@ -583,13 +601,13 @@ export const MovieDossierPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white flex flex-wrap items-center gap-2">
-                    <span>Stage 4: Automatic Release-Week Velocity Engine</span>
+                    <span>Release-Week Live Forecast Engine</span>
                     <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      {isStage4Window ? 'Auto-Active (T-7d)' : 'Auto-Arms at T-7d'}
+                      {isStage4Window ? 'Live Active' : 'Auto-Starts 7 Days Before Release'}
                     </span>
                   </h3>
                   <p className="text-xs text-[#9090AA]">
-                    Automatically recalibrates the forecast in release week using live trailer velocity, TMDB interest, positive critic reviews, and synced pre-sale feeds.
+                    Automatically updates the forecast during release week using live trailer views, online buzz, positive critic reviews, and synced advance ticket feeds.
                   </p>
                 </div>
               </div>
@@ -600,7 +618,7 @@ export const MovieDossierPage: React.FC = () => {
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#6C63FF]/20 hover:bg-[#6C63FF]/35 border border-[#6C63FF]/40 text-xs font-bold text-white transition-all cursor-pointer disabled:opacity-50 shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncingStage4 ? 'animate-spin' : ''}`} />
-                <span>{syncingStage4 ? 'Syncing Live Signals...' : 'Sync Live Signals Now'}</span>
+                <span>{syncingStage4 ? 'Refreshing Live Signals...' : 'Refresh Live Signals'}</span>
               </button>
             </div>
 
@@ -613,27 +631,29 @@ export const MovieDossierPage: React.FC = () => {
                 <div>
                   <span className="font-bold text-white">
                     {isStage4Window
-                      ? '⚡ Automatic Stage 4 Active (T-7 to T-0d Window)'
-                      : `Armed for Release Week — Currently ${prediction?.prediction_stage || 'Stage 1-3 Prior'}`}
+                      ? 'Live Release-Week Updates Active'
+                      : `Scheduled for Release Week — Currently ${prediction?.prediction_stage || 'Early Outlook'}`}
                   </span>
                   <p className="text-[11px] text-[#9090AA] mt-0.5">
                     {isStage4Window
-                      ? 'Live release-week signals and any verified pre-sale ticket feeds are actively narrowing forecast uncertainty via Bayesian updating.'
-                      : `This title is ${prediction?.days_to_release !== undefined ? `${prediction.days_to_release} days` : 'scheduled'} from release. Automated Stage 4 updates unlock at T-7 days (or click "Sync Live Signals Now" to preview live demand telemetry).`}
+                      ? 'Live release-week buzz and any verified advance ticket feeds are automatically narrowing the forecast range.'
+                      : `This title is ${prediction?.days_to_release !== undefined && prediction.days_to_release > 0 ? `${prediction.days_to_release} days` : 'scheduled'} from release. Automatic updates activate 7 days before opening (or click "Refresh Live Signals" to preview current interest).`}
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A] text-zinc-300 shrink-0">
-                {prediction?.days_to_release !== undefined ? `T-${prediction.days_to_release} Days` : 'Long-Range'}
-              </span>
+              {prediction?.days_to_release !== undefined && prediction.days_to_release > 0 && (
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A] text-zinc-300 shrink-0">
+                  {prediction.days_to_release} Days Away
+                </span>
+              )}
             </div>
 
-            {/* Live Automatic Stage 4 Telemetry & Results */}
+            {/* Live Automatic Release-Week Telemetry & Results */}
             {activeStage4 && (
               <div className="bg-[#111118] p-4 sm:p-5 rounded-xl border border-[#2A2A3A] space-y-4 transition-all">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="font-mono text-[#9090AA] uppercase tracking-wider">
-                    Signal Source:{' '}
+                    Data Source:{' '}
                     <strong className="text-emerald-400">
                       {telemetry?.signal_source_label || 'Live Release-Week Signals'}
                     </strong>
@@ -641,12 +661,12 @@ export const MovieDossierPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 font-mono text-zinc-300">
                     {telemetry?.youtube_views ? (
                       <span className="px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A]">
-                        YT Views: {(telemetry.youtube_views / 1_000_000).toFixed(2)}M
+                        Trailer Views: {(telemetry.youtube_views / 1_000_000).toFixed(2)}M
                       </span>
                     ) : null}
                     {telemetry?.tmdb_popularity != null ? (
                       <span className="px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A]">
-                        TMDB Buzz: {telemetry.tmdb_popularity}
+                        Online Interest: {telemetry.tmdb_popularity}
                       </span>
                     ) : null}
                     <span className="px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A]">
@@ -662,16 +682,16 @@ export const MovieDossierPage: React.FC = () => {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                   <div className="p-3 rounded-lg bg-[#15151E] border border-[#2A2A3A]">
-                    <p className="text-[10px] uppercase text-[#9090AA] font-mono">Stage 4 Forecast</p>
+                    <p className="text-[10px] uppercase text-[#9090AA] font-mono">Updated Forecast</p>
                     <p className="text-base sm:text-lg font-bold font-mono text-[#E8B74A] mt-1">
                       {formatCurrency(activeStage4.bayesian_posterior.posterior_expected_gross_usd, currency)}
                     </p>
                   </div>
 
                   <div className="p-3 rounded-lg bg-[#15151E] border border-[#2A2A3A]">
-                    <p className="text-[10px] uppercase text-[#9090AA] font-mono">Uncertainty Reduced</p>
+                    <p className="text-[10px] uppercase text-[#9090AA] font-mono">Range Narrowed</p>
                     <p className="text-base sm:text-lg font-bold font-mono text-emerald-400 mt-1">
-                      -{activeStage4.bayesian_posterior.uncertainty_reduction_pct}%
+                      {activeStage4.bayesian_posterior.uncertainty_reduction_pct}% tighter
                     </p>
                   </div>
 
@@ -683,16 +703,16 @@ export const MovieDossierPage: React.FC = () => {
                   </div>
 
                   <div className="p-3 rounded-lg bg-[#15151E] border border-[#2A2A3A]">
-                    <p className="text-[10px] uppercase text-[#9090AA] font-mono">Target Accuracy R²</p>
+                    <p className="text-[10px] uppercase text-[#9090AA] font-mono">Signal Confidence</p>
                     <p className="text-base sm:text-lg font-bold font-mono text-purple-400 mt-1">
-                      0.925 (92.5%)
+                      {activeStage4.readiness_score || 94}%
                     </p>
                   </div>
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#15151E]/70 border border-[#2A2A3A] text-xs text-zinc-300 leading-relaxed">
                   <p>
-                    <strong className="text-white">Bayesian Synthesis:</strong> {activeStage4.summary_narrative}
+                    <strong className="text-white">Release-Week Summary:</strong> {activeStage4.summary_narrative}
                   </p>
                 </div>
               </div>
@@ -771,8 +791,8 @@ export const MovieDossierPage: React.FC = () => {
                         onChange={(e) => setHoursToRelease(Number(e.target.value))}
                         className="w-full bg-[#1A1A26] border border-[#2A2A3A] rounded-lg px-2.5 py-1.5 text-white font-mono text-sm focus:outline-none focus:border-[#6C63FF]"
                       >
-                        <option value={72}>72 Hours (T-3 Days)</option>
-                        <option value={48}>48 Hours (T-2 Days)</option>
+                        <option value={72}>72 Hours (3 Days Before)</option>
+                        <option value={48}>48 Hours (2 Days Before)</option>
                         <option value={24}>24 Hours (Release Eve)</option>
                         <option value={12}>12 Hours (Final Rush)</option>
                         <option value={6}>6 Hours (Pre-Show)</option>
@@ -840,31 +860,50 @@ export const MovieDossierPage: React.FC = () => {
           </div>
 
           <div className="space-y-2.5">
-            {history.map((h, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between p-3 rounded-xl bg-[#15151E] border border-[#2A2A3A]/60 text-xs"
-              >
-                <div className="space-y-0.5">
-                  <span className="font-semibold text-white block">{h.lifecycle_stage}</span>
-                  <span className="text-[11px] text-[#9090AA]">
-                    {h.change_attribution || 'Routine calibration'}
-                  </span>
-                </div>
-                <div className="text-right font-mono">
-                  <span className="text-white font-bold block">{formatCurrency(h.expected_gross_usd, currency)}</span>
-                  {h.delta_pct !== 0 && (
-                    <span
-                      className={`text-[10px] ${
-                        h.delta_pct > 0 ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
-                    >
-                      {h.delta_pct > 0 ? `+${h.delta_pct}%` : `${h.delta_pct}%`}
+            {history.map((h, idx) => {
+              const rawNote = h.change_attribution || 'Scheduled forecast refresh';
+              const cleanNote = rawNote
+                .replace(/^Weekly Sync:\s*/i, 'Auto-update: ')
+                .replace(/Official IMDb theatrical poster linked/gi, 'Poster updated')
+                .replace(/OMDb/gi, 'movie database');
+              const cleanStage = (h.lifecycle_stage || '')
+                .replace(/Concluded Run \/ Audited Actuals/gi, 'Released')
+                .replace(/Stage 4: Advance Booking Velocity \(Release Eve\)/gi, 'Release Week (Pre-Sales)')
+                .replace(/Stage 4: Advance Pre-Sales Active/gi, 'Release Week (Pre-Sales)')
+                .replace(/Stage 3: Pre-Release Marketing Blitz/gi, 'Final Month Campaign')
+                .replace(/Stage 2: Teaser \/ Trailer Drop/gi, 'Trailer & Buzz Phase')
+                .replace(/Stage 1: Pre-Trailer Announcement/gi, 'Early Outlook');
+              const dateLabel = h.evaluated_at ? new Date(h.evaluated_at).toLocaleDateString() : '';
+
+              return (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#15151E] border border-[#2A2A3A]/60 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="font-semibold text-white block">
+                      {cleanStage}
+                      {dateLabel ? <span className="text-[#5A5A72] font-normal ml-2">{dateLabel}</span> : null}
                     </span>
-                  )}
+                    <span className="text-[11px] text-[#9090AA] line-clamp-2">
+                      {cleanNote}
+                    </span>
+                  </div>
+                  <div className="text-right font-mono shrink-0">
+                    <span className="text-white font-bold block">{formatCurrency(h.expected_gross_usd, currency)}</span>
+                    {h.delta_pct !== 0 && (
+                      <span
+                        className={`text-[10px] ${
+                          h.delta_pct > 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {h.delta_pct > 0 ? `+${h.delta_pct}%` : `${h.delta_pct}%`}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

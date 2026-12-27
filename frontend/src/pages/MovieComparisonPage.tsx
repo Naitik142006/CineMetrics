@@ -87,7 +87,7 @@ export const MovieComparisonPage: React.FC = () => {
           Head-to-Head Movie Intelligence Comparison
         </h1>
         <p className="text-xs sm:text-sm text-[#9090AA] mt-1">
-          Direct comparative analysis of projected revenues, conformal uncertainty intervals, capital risk, and talent equity.
+          Side-by-side comparison of projected earnings, best-to-worst revenue ranges, budget risk, and break-even odds.
         </p>
       </div>
 
@@ -95,8 +95,10 @@ export const MovieComparisonPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Selector A */}
         <div className="glass-panel rounded-2xl p-4 border border-[#2A2A3A] space-y-2">
-          <label className="text-xs font-bold text-[#E8B74A] uppercase font-mono">Contender A</label>
+          <label htmlFor="compare-movie-a" className="text-xs font-bold text-[#E8B74A] uppercase font-mono">Movie A</label>
           <select
+            id="compare-movie-a"
+            name="movieA"
             value={movieAId}
             onChange={(e) => setMovieAId(e.target.value)}
             className="w-full bg-[#15151E] border border-[#2A2A3A] text-xs text-white rounded-xl p-3 focus:outline-none focus:border-[#E8B74A]"
@@ -111,8 +113,10 @@ export const MovieComparisonPage: React.FC = () => {
 
         {/* Selector B */}
         <div className="glass-panel rounded-2xl p-4 border border-[#2A2A3A] space-y-2">
-          <label className="text-xs font-bold text-[#6C63FF] uppercase font-mono">Contender B</label>
+          <label htmlFor="compare-movie-b" className="text-xs font-bold text-[#6C63FF] uppercase font-mono">Movie B</label>
           <select
+            id="compare-movie-b"
+            name="movieB"
             value={movieBId}
             onChange={(e) => setMovieBId(e.target.value)}
             className="w-full bg-[#15151E] border border-[#2A2A3A] text-xs text-white rounded-xl p-3 focus:outline-none focus:border-[#6C63FF]"
@@ -131,16 +135,14 @@ export const MovieComparisonPage: React.FC = () => {
         <div className="glass-card rounded-2xl p-6 border border-[#E8B74A]/40 flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-xs font-mono uppercase font-bold text-[#E8B74A] block mb-1">
-              Comparative Revenue Edge
+              Projected Revenue Lead
             </span>
             <p className="text-lg font-bold text-white">
-              <span className="text-[#E8B74A]">{leaderTitle}</span> holds an estimated +{formatCurrency(diffUsd, currency)} ({Math.abs(((expA - expB) / Math.max(expB, 1)) * 100).toFixed(1)}%) theatrical advantage.
+              <span className="text-[#E8B74A]">{leaderTitle}</span> is projected to earn <span className="text-emerald-400">+{formatCurrency(diffUsd, currency)}</span> more worldwide.
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono text-[#9090AA]">
-            <span>Model: CatBoost v1.0.0</span>
-            <span>•</span>
-            <span>80% Conformal Calibration</span>
+            <span>80% Revenue Range Comparison</span>
           </div>
         </div>
       )}
@@ -172,7 +174,7 @@ export const MovieComparisonPage: React.FC = () => {
                 </div>
               </div>
               <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-[#1A1A26] border border-[#2A2A3A] text-white flex-shrink-0">
-                PRS {movieA.readiness_score}
+                Confidence {movieA.readiness_score}%
               </span>
             </div>
 
@@ -183,11 +185,10 @@ export const MovieComparisonPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Conformal Bar */}
             <PredictionIntervalBar
               expectedUsd={expA}
-              pessimisticUsd={predA?.forecast.pessimistic_bound_80_usd || expA * 0.7}
-              optimisticUsd={predA?.forecast.optimistic_bound_80_usd || expA * 1.45}
+              pessimisticUsd={predA?.forecast.pessimistic_bound_80_usd ?? movieA.pessimistic_bound_80_usd}
+              optimisticUsd={predA?.forecast.optimistic_bound_80_usd ?? movieA.optimistic_bound_80_usd}
               compact={true}
             />
 
@@ -202,9 +203,9 @@ export const MovieComparisonPage: React.FC = () => {
                 <span className="font-mono text-zinc-300">{movieA.risk_assessment_tier}</span>
               </div>
               <div className="flex justify-between pt-2">
-                <span className="text-[#9090AA]">Break-Even Probability:</span>
+                <span className="text-[#9090AA]">Break-Even Chance:</span>
                 <span className="font-mono text-emerald-400 font-bold">
-                  {predA ? (predA.financial_risk.prob_break_even * 100).toFixed(0) : '75'}%
+                  {predA ? `${(predA.financial_risk.prob_break_even * 100).toFixed(0)}%` : '—'}
                 </span>
               </div>
               <div className="flex justify-between pt-2">
@@ -240,7 +241,7 @@ export const MovieComparisonPage: React.FC = () => {
                 </div>
               </div>
               <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-[#1A1A26] border border-[#2A2A3A] text-white flex-shrink-0">
-                PRS {movieB.readiness_score}
+                Confidence {movieB.readiness_score}%
               </span>
             </div>
 
@@ -251,11 +252,10 @@ export const MovieComparisonPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Conformal Bar */}
             <PredictionIntervalBar
               expectedUsd={expB}
-              pessimisticUsd={predB?.forecast.pessimistic_bound_80_usd || expB * 0.7}
-              optimisticUsd={predB?.forecast.optimistic_bound_80_usd || expB * 1.45}
+              pessimisticUsd={predB?.forecast.pessimistic_bound_80_usd ?? movieB.pessimistic_bound_80_usd}
+              optimisticUsd={predB?.forecast.optimistic_bound_80_usd ?? movieB.optimistic_bound_80_usd}
               compact={true}
             />
 
@@ -270,9 +270,9 @@ export const MovieComparisonPage: React.FC = () => {
                 <span className="font-mono text-zinc-300">{movieB.risk_assessment_tier}</span>
               </div>
               <div className="flex justify-between pt-2">
-                <span className="text-[#9090AA]">Break-Even Probability:</span>
+                <span className="text-[#9090AA]">Break-Even Chance:</span>
                 <span className="font-mono text-emerald-400 font-bold">
-                  {predB ? (predB.financial_risk.prob_break_even * 100).toFixed(0) : '75'}%
+                  {predB ? `${(predB.financial_risk.prob_break_even * 100).toFixed(0)}%` : '—'}
                 </span>
               </div>
               <div className="flex justify-between pt-2">

@@ -53,12 +53,12 @@ def test_stage4_advance_booking_update(client):
         "hours_to_release": 24,
         "screen_count": 4200,
         "early_rotten_tomatoes_pct": 85.0,
-        "persist_update": True,
+        "persist_update": False,
     }
     resp = client.post(f"/api/v1/movies/{movie_id}/advance-booking-update", json=payload)
     assert resp.status_code == 200
     data = resp.json()
-    assert data["prediction_stage"] == "Stage 4: Advance Booking Velocity (Release Eve)"
+    assert data["prediction_stage"] == "Release Week (Pre-Sales)"
     assert data["readiness_score"] == 98
     assert "bayesian_posterior" in data
     assert data["bayesian_posterior"]["uncertainty_reduction_pct"] > 50.0

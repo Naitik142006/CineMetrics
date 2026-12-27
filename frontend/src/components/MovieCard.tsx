@@ -33,6 +33,12 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
       ? 'Good Confidence'
       : 'Early Estimate';
 
+  const formatRiskBadge = (raw: string) => {
+    if (!raw) return 'Moderate Risk';
+    if (raw.toLowerCase() === 'commercial favorable') return 'Commercially Favorable';
+    return raw;
+  };
+
   const posterUrl = !imgError ? getPosterUrl(movie.poster_path) : null;
   const trailerUrl = getYoutubeTrailerUrl(movie.youtube_trailer_id);
 
@@ -51,43 +57,43 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
     if (isStage4) {
       return (
         <span
-          title={`Stage 4 Advance Pre-Sales Active • Days to Release: ${days ?? '<7'}d • High Precision Bayesian Posterior (R² ≥ 0.925)`}
-          className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-950/90 text-purple-300 border border-purple-500/70 shadow-lg shadow-purple-500/20 backdrop-blur-md flex items-center gap-1 animate-pulse"
+          title={days && days > 0 ? `Opens in ${days} days • Updated with live release-week buzz and ticket demand` : 'Release week live forecast active'}
+          className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-950/90 text-purple-300 border border-purple-500/70 shadow-lg shadow-purple-500/20 backdrop-blur-md flex items-center gap-1"
         >
           <Sparkles className="w-2.5 h-2.5" />
-          <span>Stage 4 {days ? `(T-${days}d)` : '(R²≥0.92)'}</span>
+          <span>Release Week{days && days > 0 ? ` (${days}d)` : ''}</span>
         </span>
       );
     }
 
-    if (days !== undefined && days !== null && days <= 30) {
+    if (days !== undefined && days !== null && days > 0 && days <= 30) {
       return (
         <span
-          title={`Stage 3 Pre-Release Blitz • Days to Release: ${days}d • Multi-Modal Ensemble Prior`}
+          title={`Opens in ${days} days • Final-month outlook`}
           className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-950/80 text-blue-300 border border-blue-500/50 backdrop-blur-md flex items-center gap-1"
         >
-          <span>Stage 3 (T-{days}d)</span>
+          <span>In {days}d</span>
         </span>
       );
     }
 
-    if (days !== undefined && days !== null && days <= 90) {
+    if (days !== undefined && days !== null && days > 0 && days <= 90) {
       return (
         <span
-          title={`Stage 2 Teaser Campaign • Days to Release: ${days}d • Buzz & Sentiment Prior`}
+          title={`Opens in ${days} days • Trailer & audience buzz active`}
           className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-500/50 backdrop-blur-md flex items-center gap-1"
         >
-          <span>Stage 2 (T-{days}d)</span>
+          <span>In {days}d</span>
         </span>
       );
     }
 
     return (
       <span
-        title={`Stage 1 Announcement Prior • Days to Release: ${days ?? '>90'}d • Structural Talent Prior`}
+        title={days && days > 0 ? `Opens in ${days} days • Early forecast` : 'Early forecast'}
         className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-900/80 text-zinc-300 border border-zinc-700 backdrop-blur-md flex items-center gap-1"
       >
-        <span>Stage 1 {days ? `(T-${days}d)` : 'Prior'}</span>
+        <span>{days && days > 0 ? `In ${days}d` : 'Upcoming'}</span>
       </span>
     );
   };
@@ -205,7 +211,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
           <span
             className={`text-[11px] px-2.5 py-1 rounded-lg border font-medium ${riskClass.bg} ${riskClass.text} ${riskClass.border}`}
           >
-            {upcomingMovie.risk_badge || upcomingMovie.risk_assessment_tier}
+            {formatRiskBadge(upcomingMovie.risk_badge || upcomingMovie.risk_assessment_tier)}
           </span>
         ) : (
           <span className="text-[11px] px-2.5 py-1 rounded-lg bg-[#1A1A26] text-zinc-300 border border-[#2A2A3A]">

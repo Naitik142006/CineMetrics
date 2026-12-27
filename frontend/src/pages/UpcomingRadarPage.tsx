@@ -140,7 +140,7 @@ export const UpcomingRadarPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#E8B74A] uppercase tracking-wider mb-1">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Live Upcoming Releases • Synced to System Date</span>
+            <span>Live Upcoming Releases • Always Up to Date</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
             Upcoming Movies Intelligence Radar
@@ -181,7 +181,7 @@ export const UpcomingRadarPage: React.FC = () => {
             <div className="bg-[#15151E] p-3.5 rounded-xl border border-[#2A2A3A]/70 space-y-1">
               <p className="text-xs font-bold text-[#E8B74A]">1. Most Likely Gross</p>
               <p className="text-xs text-[#9090AA] leading-relaxed">
-                The gold center number is the AI's primary forecast based on historical box office patterns across 10,000+ past movies.
+                The gold center number is the primary forecast based on historical box-office patterns and live movie momentum.
               </p>
             </div>
             <div className="bg-[#15151E] p-3.5 rounded-xl border border-[#2A2A3A]/70 space-y-1">
@@ -201,28 +201,35 @@ export const UpcomingRadarPage: React.FC = () => {
       </div>
 
       {/* Live Synchronization Status Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#111118] border border-[#2A2A3A] rounded-xl px-4 py-3 text-xs">
-        <div className="flex items-center gap-2.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-bold text-white">Live Data Pipeline:</span>
-          <span className="text-[#9090AA]">
-            Auto-Sync Active (Every 7 Days via OMDb & YouTube Buzz)
-          </span>
-          {syncStatus?.last_sync_timestamp && (
-            <span className="hidden md:inline text-[#5A5A72] border-l border-[#2A2A3A] pl-2.5">
-              Last synced: {new Date(syncStatus.last_sync_timestamp).toLocaleDateString()}
-            </span>
-          )}
-        </div>
-        <button
-          onClick={handleManualSync}
-          disabled={syncing}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6C63FF]/20 hover:bg-[#6C63FF]/30 border border-[#6C63FF]/40 text-[#E8B74A] font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-          <span>{syncing ? 'Syncing OMDb...' : 'Sync Now'}</span>
-        </button>
-      </div>
+      {(() => {
+        const lastSyncDate = syncStatus?.last_sync_timestamp ? new Date(syncStatus.last_sync_timestamp) : null;
+        const daysSinceSync = lastSyncDate ? Math.floor((Date.now() - lastSyncDate.getTime()) / (1000 * 60 * 60 * 24)) : null;
+        const isFresh = daysSinceSync !== null && daysSinceSync <= 7;
+        return (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#111118] border border-[#2A2A3A] rounded-xl px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className={`w-2.5 h-2.5 rounded-full ${isFresh ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+              <span className="font-bold text-white">Upcoming Slate Updates:</span>
+              <span className="text-[#9090AA]">
+                {isFresh ? 'Up to date with live release & trailer signals' : 'Refresh available to pull latest updates'}
+              </span>
+              {lastSyncDate && (
+                <span className="hidden md:inline text-[#9090AA] border-l border-[#2A2A3A] pl-2.5">
+                  Last refreshed: {lastSyncDate.toLocaleDateString()}
+                </span>
+              )}
+            </div>
+            <button
+              onClick={handleManualSync}
+              disabled={syncing}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6C63FF]/20 hover:bg-[#6C63FF]/30 border border-[#6C63FF]/40 text-[#E8B74A] font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              <span>{syncing ? 'Refreshing...' : 'Refresh Now'}</span>
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Filter & Control Bar */}
       <div className="glass-panel rounded-2xl p-4 sm:p-5 border border-[#2A2A3A] space-y-4">
@@ -270,13 +277,13 @@ export const UpcomingRadarPage: React.FC = () => {
 
         {/* Row 2: Lifecycle Stage Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-[#2A2A3A]/60">
-          <span className="text-xs text-[#9090AA] mr-1 font-mono">Stage:</span>
+          <span className="text-xs text-[#9090AA] mr-1 font-mono">Window:</span>
           {[
-            { id: 'All', label: 'All Stages' },
-            { id: 'Stage 4', label: '⚡ Stage 4 Pre-Sales (T ≤ 7d)' },
-            { id: 'Stage 3', label: 'Stage 3 Blitz (T ≤ 30d)' },
-            { id: 'Stage 2', label: 'Stage 2 Teaser (T ≤ 90d)' },
-            { id: 'Stage 1', label: 'Stage 1 Prior (T > 90d)' },
+            { id: 'All', label: 'All Releases' },
+            { id: 'Stage 4', label: 'Release Week (≤ 7d)' },
+            { id: 'Stage 3', label: 'Final Month (≤ 30d)' },
+            { id: 'Stage 2', label: 'Next 90 Days' },
+            { id: 'Stage 1', label: 'Beyond 90 Days' },
           ].map((st) => (
             <button
               key={st.id}

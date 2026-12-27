@@ -38,52 +38,8 @@ interface HeroPreviewItem {
   earlyLowUsd: number;
   earlyHighUsd: number;
   daysToRelease?: number | null;
+  readiness?: number;
 }
-
-const FALLBACK_HERO_PREVIEWS: HeroPreviewItem[] = [
-  {
-    title: 'Avengers: Doomsday',
-    releaseDate: '2026-12-16',
-    year: '2026',
-    director: 'Anthony & Joe Russo',
-    star: 'Robert Downey Jr.',
-    industry: 'Hollywood',
-    expectedUsd: 1_450_000_000,
-    lowUsd: 1_190_000_000,
-    highUsd: 1_710_000_000,
-    earlyExpectedUsd: 1_380_000_000,
-    earlyLowUsd: 940_000_000,
-    earlyHighUsd: 1_820_000_000,
-  },
-  {
-    title: 'King',
-    releaseDate: '2026-12-24',
-    year: '2026',
-    director: 'Siddharth Anand',
-    star: 'Shah Rukh Khan',
-    industry: 'Bollywood',
-    expectedUsd: 155_000_000,
-    lowUsd: 122_000_000,
-    highUsd: 192_000_000,
-    earlyExpectedUsd: 145_000_000,
-    earlyLowUsd: 98_000_000,
-    earlyHighUsd: 205_000_000,
-  },
-  {
-    title: 'Dune: Part Three',
-    releaseDate: '2026-12-15',
-    year: '2026',
-    director: 'Denis Villeneuve',
-    star: 'Timothée Chalamet',
-    industry: 'Hollywood',
-    expectedUsd: 840_000_000,
-    lowUsd: 690_000_000,
-    highUsd: 990_000_000,
-    earlyExpectedUsd: 790_000_000,
-    earlyLowUsd: 540_000_000,
-    earlyHighUsd: 1_050_000_000,
-  },
-];
 
 export const LandingPage: React.FC = () => {
   const { openAuthModal, isAuthenticated } = useAuth();
@@ -93,6 +49,7 @@ export const LandingPage: React.FC = () => {
   const [selectedHeroMovie, setSelectedHeroMovie] = useState<number>(0);
   const [forecastView, setForecastView] = useState<'early' | 'release'>('release');
   const [liveUpcoming, setLiveUpcoming] = useState<UpcomingMovieItem[]>([]);
+  const [loadingPreview, setLoadingPreview] = useState<boolean>(true);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +64,8 @@ export const LandingPage: React.FC = () => {
         }
       } catch (err) {
         console.warn('Landing upcoming preview unavailable:', err);
+      } finally {
+        if (active) setLoadingPreview(false);
       }
     }
     loadUpcomingPreview();
@@ -115,33 +74,43 @@ export const LandingPage: React.FC = () => {
     };
   }, []);
 
-  const heroItems: HeroPreviewItem[] =
-    liveUpcoming.length >= 3
-      ? liveUpcoming.slice(0, 3).map((m) => ({
-          id: m.id,
-          title: m.primary_title,
-          releaseDate: m.release_date,
-          year: String(m.release_year),
-          director: m.director,
-          star: m.lead_actor,
-          industry: m.industry,
-          posterPath: m.poster_path,
-          expectedUsd: m.expected_gross_usd,
-          lowUsd: m.pessimistic_bound_80_usd,
-          highUsd: m.optimistic_bound_80_usd,
-          earlyExpectedUsd: Math.round(m.expected_gross_usd * 0.94),
-          earlyLowUsd: Math.round(m.expected_gross_usd * 0.64),
-          earlyHighUsd: Math.round(m.expected_gross_usd * 1.28),
-          daysToRelease: m.days_to_release,
-        }))
-      : FALLBACK_HERO_PREVIEWS;
+  const heroItems: HeroPreviewItem[] = liveUpcoming.slice(0, 3).map((m) => {
+    // Ensure early greenlight band is always strictly wider than the current forecast band
+    const earlyLow = Math.min(m.pessimistic_bound_80_usd * 0.82, m.expected_gross_usd * 0.50);
+    const earlyHigh = Math.max(m.optimistic_bound_80_usd * 1.18, m.expected_gross_usd * 1.60);
+    return {
+      id: m.id,
+      title: m.primary_title,
+      releaseDate: m.release_date,
+      year: String(m.release_year),
+      director: m.director,
+      star: m.lead_actor,
+      industry: m.industry,
+      posterPath: m.poster_path,
+      expectedUsd: m.expected_gross_usd,
+      lowUsd: m.pessimistic_bound_80_usd,
+      highUsd: m.optimistic_bound_80_usd,
+      earlyExpectedUsd: m.expected_gross_usd,
+      earlyLowUsd: Math.round(earlyLow),
+      earlyHighUsd: Math.round(earlyHigh),
+      daysToRelease: m.days_to_release,
+      readiness: m.readiness_score,
+    };
+  });
 
   const currentDemo = heroItems[selectedHeroMovie] || heroItems[0];
-  const currentDemoPosterUrl = getPosterUrl(currentDemo.posterPath);
+  const currentDemoPosterUrl = currentDemo ? getPosterUrl(currentDemo.posterPath) : null;
   const isReleaseView = forecastView === 'release';
-  const displayGross = isReleaseView ? currentDemo.expectedUsd : currentDemo.earlyExpectedUsd;
-  const displayLow = isReleaseView ? currentDemo.lowUsd : currentDemo.earlyLowUsd;
-  const displayHigh = isReleaseView ? currentDemo.highUsd : currentDemo.earlyHighUsd;
+  const displayGross = currentDemo ? (isReleaseView ? currentDemo.expectedUsd : currentDemo.earlyExpectedUsd) : 0;
+  const displayLow = currentDemo ? (isReleaseView ? currentDemo.lowUsd : currentDemo.earlyLowUsd) : 0;
+  const displayHigh = currentDemo ? (isReleaseView ? currentDemo.highUsd : currentDemo.earlyHighUsd) : 0;
+  const currentConfidenceLabel = currentDemo
+    ? (currentDemo.readiness ?? 55) >= 80
+      ? 'High Confidence'
+      : (currentDemo.readiness ?? 55) >= 65
+      ? 'Moderate Confidence'
+      : 'Early Estimate'
+    : 'Early Estimate';
 
   const upcomingPortfolio = liveUpcoming.slice(0, 4);
 
@@ -361,142 +330,153 @@ export const LandingPage: React.FC = () => {
                 </span>
               </div>
 
-              {/* Movie Selector Tabs */}
-              <div className="flex gap-2 p-1 bg-[#151520] rounded-xl border border-[#2A2A3A]">
-                {heroItems.map((m, idx) => (
-                  <button
-                    key={m.title}
-                    onClick={() => setSelectedHeroMovie(idx)}
-                    className={`flex-1 py-1.5 px-2 text-[11px] font-mono rounded-lg transition-all cursor-pointer truncate ${
-                      selectedHeroMovie === idx
-                        ? 'bg-[#E8B74A] text-black font-bold shadow-md'
-                        : 'text-[#9090AA] hover:text-white'
-                    }`}
-                  >
-                    {m.title.split(':')[0]}
-                  </button>
-                ))}
-              </div>
-
-              {/* Title, Poster & Metadata */}
-              <div className="flex items-start gap-3.5">
-                <div className="w-14 h-20 rounded-xl overflow-hidden bg-[#151520] border border-[#2A2A3A] flex items-center justify-center flex-shrink-0 shadow-lg">
-                  {currentDemoPosterUrl ? (
-                    <img
-                      src={currentDemoPosterUrl}
-                      alt={currentDemo.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <Film className="w-5 h-5 text-[#5A5A72]" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-lg font-bold text-white truncate">{currentDemo.title}</h3>
-                    <span className="text-xs font-mono text-[#E8B74A] font-bold shrink-0">
-                      {currentDemo.releaseDate}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#9090AA] mt-0.5 truncate">
-                    Dir: {currentDemo.director} • Lead: {currentDemo.star}
+              {loadingPreview || !currentDemo ? (
+                <div className="py-16 text-center space-y-3">
+                  <div className="w-8 h-8 border-2 border-[#E8B74A] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs font-mono text-[#9090AA]">
+                    {loadingPreview ? 'Loading live upcoming forecasts...' : 'Live upcoming forecasts are temporarily unavailable.'}
                   </p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#6C63FF]/15 text-[#9090AA] border border-[#6C63FF]/30">
-                      {currentDemo.industry}
-                    </span>
-                    {currentDemo.daysToRelease !== undefined && currentDemo.daysToRelease !== null && (
-                      <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-500/30">
-                        Releases in {currentDemo.daysToRelease} days
+                </div>
+              ) : (
+                <>
+                  {/* Movie Selector Tabs */}
+                  <div className="flex gap-2 p-1 bg-[#151520] rounded-xl border border-[#2A2A3A]">
+                    {heroItems.map((m, idx) => (
+                      <button
+                        key={m.title}
+                        onClick={() => setSelectedHeroMovie(idx)}
+                        className={`flex-1 py-1.5 px-2 text-[11px] font-mono rounded-lg transition-all cursor-pointer truncate ${
+                          selectedHeroMovie === idx
+                            ? 'bg-[#E8B74A] text-black font-bold shadow-md'
+                            : 'text-[#9090AA] hover:text-white'
+                        }`}
+                      >
+                        {m.title.split(':')[0]}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Title, Poster & Metadata */}
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-14 h-20 rounded-xl overflow-hidden bg-[#151520] border border-[#2A2A3A] flex items-center justify-center flex-shrink-0 shadow-lg">
+                      {currentDemoPosterUrl ? (
+                        <img
+                          src={currentDemoPosterUrl}
+                          alt={currentDemo.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Film className="w-5 h-5 text-[#5A5A72]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-lg font-bold text-white truncate">{currentDemo.title}</h3>
+                        <span className="text-xs font-mono text-[#E8B74A] font-bold shrink-0">
+                          {currentDemo.releaseDate}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#9090AA] mt-0.5 truncate">
+                        Dir: {currentDemo.director} • Lead: {currentDemo.star}
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#6C63FF]/15 text-[#9090AA] border border-[#6C63FF]/30">
+                          {currentDemo.industry}
+                        </span>
+                        {currentDemo.daysToRelease !== undefined && currentDemo.daysToRelease !== null && currentDemo.daysToRelease > 0 && (
+                          <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-500/30">
+                            Opens in {currentDemo.daysToRelease} days
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Outlook View Toggle */}
+                  <div className="p-3 rounded-xl bg-[#151520] border border-[#2A2A3A] space-y-3">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-[#9090AA]">Planning Horizon:</span>
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => setForecastView('early')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] transition-all cursor-pointer ${
+                            !isReleaseView
+                              ? 'bg-[#2A2A3A] text-white font-bold'
+                              : 'text-[#9090AA] hover:text-white'
+                          }`}
+                        >
+                          Early Greenlight
+                        </button>
+                        <button
+                          onClick={() => setForecastView('release')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] transition-all cursor-pointer ${
+                            isReleaseView
+                              ? 'bg-[#6C63FF] text-white font-bold shadow-md'
+                              : 'text-[#9090AA] hover:text-white'
+                          }`}
+                        >
+                          Current Outlook
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#2A2A3A]/60 flex items-baseline justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-mono uppercase text-[#9090AA]">
+                          {isReleaseView ? 'Projected Worldwide Gross:' : 'Early-Stage Range:'}
+                        </span>
+                        <p className={`text-2xl font-black font-mono ${isReleaseView ? 'text-[#E8B74A]' : 'text-zinc-200'}`}>
+                          {formatCurrency(displayGross, currency)}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          isReleaseView
+                            ? 'bg-purple-950 text-purple-300 border border-purple-500/50'
+                            : 'bg-[#2A2A3A] text-zinc-300'
+                        }`}
+                      >
+                        {isReleaseView ? currentConfidenceLabel : 'Wider Early Band'}
                       </span>
-                    )}
-                  </div>
-                </div>
-              </div>
+                    </div>
 
-              {/* Outlook View Toggle */}
-              <div className="p-3 rounded-xl bg-[#151520] border border-[#2A2A3A] space-y-3">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-[#9090AA]">Planning Horizon:</span>
-                  <div className="flex gap-1.5">
-                    <button
-                      onClick={() => setForecastView('early')}
-                      className={`px-2.5 py-1 rounded-md text-[11px] transition-all cursor-pointer ${
-                        !isReleaseView
-                          ? 'bg-[#2A2A3A] text-white font-bold'
-                          : 'text-[#9090AA] hover:text-white'
-                      }`}
-                    >
-                      Early Greenlight
-                    </button>
-                    <button
-                      onClick={() => setForecastView('release')}
-                      className={`px-2.5 py-1 rounded-md text-[11px] transition-all cursor-pointer ${
-                        isReleaseView
-                          ? 'bg-[#6C63FF] text-white font-bold shadow-md'
-                          : 'text-[#9090AA] hover:text-white'
-                      }`}
-                    >
-                      Campaign Outlook
-                    </button>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[#9090AA]">
+                        <span>Expected Floor – Ceiling:</span>
+                        <span className="text-zinc-200">
+                          {formatCurrency(displayLow, currency)} – {formatCurrency(displayHigh, currency)}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[#111118] overflow-hidden p-0.5 border border-[#2A2A3A]">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isReleaseView ? 'bg-gradient-to-r from-[#6C63FF] to-[#E8B74A] w-4/5' : 'bg-zinc-500 w-2/5'
+                          }`}
+                        />
+                      </div>
+                      <p className="text-[11px] text-[#9090AA] text-right">
+                        {isReleaseView
+                          ? 'Range narrows as trailer momentum and release details lock in'
+                          : 'Broader early-stage range before full campaign signals arrive'}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="pt-2 border-t border-[#2A2A3A]/60 flex items-baseline justify-between">
-                  <div>
-                    <span className="text-[10px] font-mono uppercase text-[#9090AA]">
-                      {isReleaseView ? 'Projected Worldwide Gross:' : 'Early Baseline Projection:'}
-                    </span>
-                    <p className={`text-2xl font-black font-mono ${isReleaseView ? 'text-[#E8B74A]' : 'text-zinc-200'}`}>
-                      {formatCurrency(displayGross, currency)}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                      isReleaseView
-                        ? 'bg-purple-950 text-purple-300 border border-purple-500/50'
-                        : 'bg-[#2A2A3A] text-zinc-400'
-                    }`}
+                  <button
+                    onClick={() => {
+                      if (isAuthenticated && currentDemo.id) {
+                        navigate(`/movies/${currentDemo.id}`);
+                      } else {
+                        handleEnterTerminal();
+                      }
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-bold text-xs font-mono transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-white/10"
                   >
-                    {isReleaseView ? 'High Confidence' : 'Wide Early Range'}
-                  </span>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#9090AA]">
-                    <span>Expected Floor – Ceiling:</span>
-                    <span className="text-zinc-300">
-                      {formatCurrency(displayLow, currency)} – {formatCurrency(displayHigh, currency)}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[#111118] overflow-hidden p-0.5 border border-[#2A2A3A]">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isReleaseView ? 'bg-gradient-to-r from-[#6C63FF] to-[#E8B74A] w-4/5' : 'bg-zinc-500 w-2/5'
-                      }`}
-                    />
-                  </div>
-                  <p className="text-[10px] font-mono text-[#5A5A72] text-right">
-                    {isReleaseView
-                      ? 'Tighter outlook as trailer momentum and release details lock in'
-                      : 'Broader early-stage range prior to trailer launch'}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  if (isAuthenticated && currentDemo.id) {
-                    navigate(`/movies/${currentDemo.id}`);
-                  } else {
-                    handleEnterTerminal();
-                  }
-                }}
-                className="w-full py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-bold text-xs font-mono transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-white/10"
-              >
-                <span>VIEW FULL MOVIE BREAKDOWN</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                    <span>VIEW FULL MOVIE BREAKDOWN</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -647,7 +627,7 @@ export const LandingPage: React.FC = () => {
                 Compare Films, Stars, Directors &amp; Regional Markets
               </h3>
               <p className="text-xs text-[#9090AA] leading-relaxed">
-                Inspect director and lead-actor box-office track records, compare up to four films side by side, and explore market trends across Hollywood, Bollywood, Tollywood, Kollywood, and more.
+                Inspect director and lead-actor box-office track records, compare two films side by side, and explore market trends across Hollywood, Bollywood, Tollywood, Kollywood, and more.
               </p>
               <div className="pt-2 text-[11px] font-mono text-[#5A5A72] flex items-center gap-3">
                 <span>• Talent Track Records</span>
@@ -710,32 +690,11 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {(upcomingPortfolio.length > 0
-              ? upcomingPortfolio.map((m) => ({
-                  id: m.id,
-                  title: m.primary_title,
-                  date: m.release_date,
-                  industry: m.industry,
-                  forecast: m.expected_gross_usd,
-                  days: m.days_to_release,
-                  readiness: m.readiness_score,
-                  posterPath: m.poster_path,
-                }))
-              : FALLBACK_HERO_PREVIEWS.map((m) => ({
-                  id: m.id,
-                  title: m.title,
-                  date: m.releaseDate,
-                  industry: m.industry,
-                  forecast: m.expectedUsd,
-                  days: m.daysToRelease,
-                  readiness: 78,
-                  posterPath: m.posterPath,
-                }))
-            ).map((m) => {
-              const cardPoster = getPosterUrl(m.posterPath);
+            {upcomingPortfolio.map((m) => {
+              const cardPoster = getPosterUrl(m.poster_path);
               return (
                 <div
-                  key={m.title}
+                  key={m.id}
                   onClick={() => {
                     if (isAuthenticated && m.id) navigate(`/movies/${m.id}`);
                     else handleEnterTerminal();
@@ -747,23 +706,22 @@ export const LandingPage: React.FC = () => {
                     {cardPoster ? (
                       <img
                         src={cardPoster}
-                        alt={m.title}
-                        loading="lazy"
+                        alt={m.primary_title}
                         className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#161624] to-[#0B0B12]">
                         <Film className="w-8 h-8 text-[#5A5A72] mb-2" />
-                        <span className="text-[11px] font-mono text-[#9090AA] line-clamp-1">{m.title}</span>
+                        <span className="text-[11px] font-mono text-[#9090AA] line-clamp-1">{m.primary_title}</span>
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0E0E16] via-transparent to-black/30 pointer-events-none" />
                     <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] font-mono">
                       <span className="px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-zinc-200">
-                        {m.date}
+                        {m.release_date}
                       </span>
                       <span className="px-2 py-0.5 rounded-full border text-[10px] text-emerald-300 bg-emerald-950/80 backdrop-blur-md border-emerald-500/40">
-                        {m.days !== undefined && m.days !== null ? `In ${m.days}d` : m.industry}
+                        {m.days_to_release !== undefined && m.days_to_release !== null && m.days_to_release > 0 ? `In ${m.days_to_release}d` : m.industry}
                       </span>
                     </div>
                   </div>
@@ -771,7 +729,7 @@ export const LandingPage: React.FC = () => {
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                     <div className="space-y-1">
                       <h4 className="text-base font-bold text-white group-hover:text-[#E8B74A] transition-colors leading-snug line-clamp-1">
-                        {m.title}
+                        {m.primary_title}
                       </h4>
                       <p className="text-[11px] font-mono text-[#5A5A72]">{m.industry}</p>
                     </div>
@@ -779,11 +737,11 @@ export const LandingPage: React.FC = () => {
                     <div className="pt-3 border-t border-[#1E1E2C] flex items-baseline justify-between font-mono">
                       <div>
                         <span className="text-[10px] text-[#5A5A72] uppercase">Projected Gross</span>
-                        <p className="text-lg font-extrabold text-[#E8B74A]">{formatCurrency(m.forecast, currency)}</p>
+                        <p className="text-lg font-extrabold text-[#E8B74A]">{formatCurrency(m.expected_gross_usd, currency)}</p>
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] text-[#5A5A72] uppercase">Confidence</span>
-                        <p className="text-sm font-bold text-zinc-300">{m.readiness}%</p>
+                        <p className="text-sm font-bold text-zinc-300">{m.readiness_score}%</p>
                       </div>
                     </div>
                   </div>

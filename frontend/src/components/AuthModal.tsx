@@ -44,12 +44,25 @@ export const AuthModal: React.FC = () => {
       setPassword('');
       navigate('/dashboard');
     } catch (err: any) {
-      const detail =
-        err?.response?.data?.detail ||
-        (err?.code === 'ERR_NETWORK'
-          ? 'Cannot reach the CineMetrics server. Please ensure the backend is running.'
-          : 'Authentication failed. Please check your details and try again.');
-      setErrorMsg(typeof detail === 'string' ? detail : 'Invalid credentials or input format.');
+      let message = 'Authentication failed. Please check your details and try again.';
+      const status = err?.response?.status;
+      const resData = err?.response?.data;
+
+      if (
+        err?.code === 'ERR_NETWORK' ||
+        status === 502 ||
+        status === 504 ||
+        (status === 500 && (typeof resData === 'string' && (resData.includes('ECONNREFUSED') || resData.includes('proxy error'))))
+      ) {
+        message = 'Cannot reach the CineMetrics service right now. Please try again in a moment.';
+      } else if (typeof resData?.detail === 'string') {
+        message = resData.detail;
+      } else if (Array.isArray(resData?.detail) && resData.detail.length > 0) {
+        message = resData.detail.map((d: any) => d?.msg || String(d)).join(', ');
+      } else if (status && status >= 500) {
+        message = 'Cannot reach the CineMetrics service right now. Please try again in a moment.';
+      }
+      setErrorMsg(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -89,12 +102,9 @@ export const AuthModal: React.FC = () => {
               <span className="font-extrabold text-lg text-white font-mono">
                 Cine<span className="text-[#E8B74A]">Metrics</span>
               </span>
-              <span className="text-[9px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-[#6C63FF]/20 text-[#6C63FF] border border-[#6C63FF]/30">
-                PRO // 2.0
-              </span>
             </div>
             <p className="text-xs text-[#9090AA]">
-              {mode === 'signin' ? 'Sign in to access the platform' : 'Create your CineMetrics account'}
+              {mode === 'signin' ? 'Sign in to access your account' : 'Create your CineMetrics account'}
             </p>
           </div>
         </div>
@@ -210,9 +220,9 @@ export const AuthModal: React.FC = () => {
         <div className="mt-6 pt-4 border-t border-[#2A2A3A]/60 flex items-center justify-between text-[11px] text-[#5A5A72]">
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Encrypted PBKDF2 Session</span>
+            <span>Secure Account Sign-In</span>
           </span>
-          <span>CineMetrics v2.0</span>
+          <span>CineMetrics</span>
         </div>
       </div>
     </div>

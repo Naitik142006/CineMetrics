@@ -118,21 +118,31 @@ def simulate_what_if(req: WhatIfSimulationRequest, db: Session = Depends(get_db)
         movie_title=movie.primary_title,
     )
 
+    from backend.app.core.config import settings
+    inr_rate = settings.DEFAULT_INR_USD_RATE
+
     base_gross = expl_base["predicted_revenue_usd"]
     pert_gross = expl_pert["predicted_revenue_usd"]
     delta_usd = pert_gross - base_gross
     pct_change = round((delta_usd / max(base_gross, 1.0)) * 100.0, 2)
-    delta_inr = round(delta_usd * 83.50 / 10_000_000.0, 2)
+    delta_inr = round(delta_usd * inr_rate / 10_000_000.0, 2)
 
-    # Strategic Verdict formulation
+    base_scenarios = risk_base.get("forecast_scenarios", {})
+    pert_scenarios = risk_pert.get("forecast_scenarios", {})
+    base_pess = float(base_scenarios.get("pessimistic_scenario", {}).get("usd_raw", base_gross * 0.70))
+    base_opt = float(base_scenarios.get("optimistic_scenario", {}).get("usd_raw", base_gross * 1.45))
+    pert_pess = float(pert_scenarios.get("pessimistic_scenario", {}).get("usd_raw", pert_gross * 0.70))
+    pert_opt = float(pert_scenarios.get("optimistic_scenario", {}).get("usd_raw", pert_gross * 1.45))
+
+    # Plain-English Verdict formulation
     if pct_change >= 20.0:
-        verdict = f"Strongly Favorable: Proposed adjustments generate an estimated +${delta_usd/1e6:.1f}M (+{pct_change:.1f}%) box-office surge."
+        verdict = f"Strong Upside: These changes lift the projected box office by +${delta_usd/1e6:.1f}M (+{pct_change:.1f}%)."
     elif pct_change > 0:
-        verdict = f"Moderately Favorable: Modest revenue gain (+${delta_usd/1e6:.1f}M / +{pct_change:.1f}%)."
+        verdict = f"Modest Gain: These changes add an estimated +${delta_usd/1e6:.1f}M (+{pct_change:.1f}%)."
     elif pct_change >= -10.0:
-        verdict = f"Neutral to Minor Drag: Projected revenue remains stable ({pct_change:.1f}%)."
+        verdict = f"Minimal Change: Projected revenue stays roughly stable ({pct_change:.1f}%)."
     else:
-        verdict = f"Unfavorable: Perturbations introduce negative box-office drag (-${abs(delta_usd)/1e6:.1f}M / {pct_change:.1f}%)."
+        verdict = f"Lower Outlook: These changes reduce projected earnings by -${abs(delta_usd)/1e6:.1f}M ({pct_change:.1f}%)."
 
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
@@ -145,9 +155,9 @@ def simulate_what_if(req: WhatIfSimulationRequest, db: Session = Depends(get_db)
         baseline_scenario=ScenarioMetrics(
             expected_gross_usd=base_gross,
             expected_gross_formatted_usd=f"${base_gross/1e6:.1f}M",
-            expected_gross_formatted_inr=f"₹{round(base_gross * 83.50 / 10_000_000.0, 2):,.1f} Cr",
-            pessimistic_bound_80_usd=round(base_gross * 0.70, 2),
-            optimistic_bound_80_usd=round(base_gross * 1.45, 2),
+            expected_gross_formatted_inr=f"₹{round(base_gross * inr_rate / 10_000_000.0, 2):,.1f} Cr",
+            pessimistic_bound_80_usd=round(base_pess, 2),
+            optimistic_bound_80_usd=round(base_opt, 2),
             prob_break_even=risk_base["risk_probabilities"]["break_even_probability"],
             prob_commercial_profit=risk_base["risk_probabilities"]["commercial_profitability_probability"],
             risk_assessment_tier=risk_base["risk_assessment_tier"],
@@ -156,9 +166,9 @@ def simulate_what_if(req: WhatIfSimulationRequest, db: Session = Depends(get_db)
         simulated_scenario=ScenarioMetrics(
             expected_gross_usd=pert_gross,
             expected_gross_formatted_usd=f"${pert_gross/1e6:.1f}M",
-            expected_gross_formatted_inr=f"₹{round(pert_gross * 83.50 / 10_000_000.0, 2):,.1f} Cr",
-            pessimistic_bound_80_usd=round(pert_gross * 0.70, 2),
-            optimistic_bound_80_usd=round(pert_gross * 1.45, 2),
+            expected_gross_formatted_inr=f"₹{round(pert_gross * inr_rate / 10_000_000.0, 2):,.1f} Cr",
+            pessimistic_bound_80_usd=round(pert_pess, 2),
+            optimistic_bound_80_usd=round(pert_opt, 2),
             prob_break_even=risk_pert["risk_probabilities"]["break_even_probability"],
             prob_commercial_profit=risk_pert["risk_probabilities"]["commercial_profitability_probability"],
             risk_assessment_tier=risk_pert["risk_assessment_tier"],

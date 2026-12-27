@@ -157,25 +157,25 @@ def get_movie_detail(movie_id: str, db: Session = Depends(get_db)):
         is_stage4 = False
 
         if movie.is_released or (days_to_release is not None and days_to_release <= 0):
-            stage = "Concluded Run / Audited Actuals"
-            status_badge = "Audited Actuals"
+            stage = "Released"
+            status_badge = "Released"
             readiness_score = 100
         elif days_to_release is not None and 0 < days_to_release <= 7:
-            stage = "Stage 4: Advance Pre-Sales Active"
-            status_badge = "Stage 4 (R² ≥ 0.925)"
+            stage = "Release Week (Pre-Sales)"
+            status_badge = "Release Week"
             readiness_score = max(readiness_score, 96)
             is_stage4 = True
         elif days_to_release is not None and 7 < days_to_release <= 30:
-            stage = "Stage 3: Pre-Release Marketing Blitz"
-            status_badge = "Stage 3 Multi-Modal"
+            stage = "Final Month Campaign"
+            status_badge = "Final Month"
             readiness_score = min(max(readiness_score, 82), 89)
         elif days_to_release is not None and 30 < days_to_release <= 90:
-            stage = "Stage 2: Teaser & Trailer Campaign"
-            status_badge = "Stage 2 Preliminary"
+            stage = "Trailer & Buzz Phase"
+            status_badge = "Trailer Live"
             readiness_score = min(max(readiness_score, 68), 79)
         else:
-            stage = "Stage 1: Announcement Prior"
-            status_badge = "Stage 1 Prior"
+            stage = "Early Outlook"
+            status_badge = "Early Forecast"
             readiness_score = min(max(readiness_score, 50), 65)
 
         pred_data = {
@@ -260,12 +260,28 @@ def get_similar_movies(movie_id: str, limit: int = Query(6, ge=1, le=20), db: Se
     except Exception:
         target_genres = {str(target.genres)}
 
-    # Fetch candidate historical released movies
-    candidates = db.query(Movie).filter(
+    # Fetch candidate historical released movies (prioritize same industry first)
+    same_ind_candidates = []
+    if target.industry:
+        same_ind_candidates = db.query(Movie).filter(
+            Movie.id != target.id,
+            Movie.is_released == True,
+            Movie.industry.ilike(f"%{target.industry}%"),
+            Movie.box_office_gross_usd > 1_000_000,
+        ).order_by(desc(Movie.box_office_gross_usd)).limit(150).all()
+
+    other_candidates = db.query(Movie).filter(
         Movie.id != target.id,
         Movie.is_released == True,
         Movie.box_office_gross_usd > 1_000_000,
-    ).limit(200).all()
+    ).order_by(desc(Movie.box_office_gross_usd)).limit(150).all()
+
+    seen_ids = set()
+    candidates = []
+    for c in same_ind_candidates + other_candidates:
+        if c.id not in seen_ids:
+            seen_ids.add(c.id)
+            candidates.append(c)
 
     scored_candidates = []
     for cand in candidates:
@@ -325,7 +341,7 @@ def get_similar_movies(movie_id: str, limit: int = Query(6, ge=1, le=20), db: Se
                 gross_usd=gross,
                 gross_formatted_usd=f"${gross / 1_000_000:.1f}M",
                 gross_formatted_inr=f"₹{inr_cr:,.1f} Cr",
-                similarity_score=round(score, 3),
+                similarity_score=min(1.0, round(score, 3)),
                 poster_path=cand.poster_path,
             )
         )
