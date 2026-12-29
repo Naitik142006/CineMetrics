@@ -100,7 +100,10 @@ class ProductionTMDBClient:
                 else:
                     logger.warning(f"TMDB {endpoint} returned status {resp.status_code}: {resp.text[:100]}")
             except Exception as e:
-                logger.warning(f"Attempt {attempt + 1} failed for {endpoint}: {e}")
+                safe_err = str(e)
+                if self.api_key:
+                    safe_err = safe_err.replace(self.api_key, "[REDACTED]")
+                logger.warning(f"Attempt {attempt + 1} failed for {endpoint}: {safe_err}")
                 time.sleep(0.5 * (attempt + 1))
         return None
 

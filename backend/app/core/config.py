@@ -87,14 +87,20 @@ class Settings(BaseSettings):
         if "sqlite" in self.DATABASE_URL:
             return self.DATABASE_URL
 
-        # Check if PostgreSQL service is actively running
-        if not is_postgres_available(self.POSTGRES_HOST, self.POSTGRES_PORT):
-            return sqlite_fallback
-
-        # Normalize asyncpg to standard postgresql sync driver
+        # Normalize asyncpg to standard postgresql sync driver and parse real host/port from URL
         url = self.DATABASE_URL
         if url.startswith("postgresql+asyncpg://"):
             url = url.replace("postgresql+asyncpg://", "postgresql://")
+        try:
+            from urllib.parse import urlparse
+            parsed = urlparse(url)
+            host = parsed.hostname or self.POSTGRES_HOST
+            port = parsed.port or self.POSTGRES_PORT
+        except Exception:
+            host, port = self.POSTGRES_HOST, self.POSTGRES_PORT
+
+        if not is_postgres_available(host, port):
+            return sqlite_fallback
         return url
 
     model_config = SettingsConfigDict(

@@ -30,20 +30,27 @@ logger = logging.getLogger("TreeSHAPExplainer")
 # Human-Readable Feature Labels for Executive Reporting & UI Dossiers
 FEATURE_DISPLAY_NAMES: Dict[str, str] = {
     "log_budget": "Production Budget Scale",
+    "budget_is_imputed": "Budget Verification Status",
     "budget_tier": "Capital Expenditure Tier",
     "director": "Director Brand Equity",
     "lead_actor": "Lead Actor Star Power",
     "primary_genre": "Primary Genre Appeal",
     "industry": "Industry Territory Scale",
     "language_clean": "Language Distribution Market",
+    "certification_clean": "Audience Age Rating",
     "runtime_minutes_clean": "Theatrical Runtime",
     "genre_count": "Genre Blend Breadth",
     "is_sequel_or_franchise": "Franchise & Sequel IP Recognition",
+    "franchise_prior_movies": "Franchise Installment Depth",
+    "franchise_prior_avg_real_gross": "Franchise Prior Box-Office Average",
     "is_summer_season": "Summer Blockbuster Seasonality",
     "is_holiday_season": "Holiday Release Window",
+    "is_festival_release": "Festival Release Window",
     "is_weekend_release": "Opening Weekend Window",
     "release_month": "Release Calendar Month",
     "release_quarter": "Financial Calendar Quarter",
+    "clash_count_14d": "Same-Week Market Competition",
+    "clash_budget_log_14d": "Competing Releases Budget Scale",
     "director_prior_movies": "Director Filmography Volume",
     "director_prior_avg_real_gross": "Director Historical Box-Office Average",
     "director_prior_avg_roi": "Director Historical ROI Multiple",
@@ -56,8 +63,14 @@ FEATURE_DISPLAY_NAMES: Dict[str, str] = {
     "lead_actor_prior_hit_rate": "Lead Actor Career Hit Rate",
     "lead_actor_industry_prior_movies": "Lead Star In-Market Experience",
     "lead_actor_industry_familiarity": "Lead Star Market Familiarity",
+    "cast_top3_prior_avg_real_gross": "Top-3 Ensemble Star Power",
     "studio_prior_movies": "Studio Scale & Track Record",
 }
+
+CATEGORICAL_FEATURE_COLS = [
+    "budget_tier", "primary_genre", "industry", "language_clean",
+    "certification_clean", "director", "lead_actor",
+]
 
 
 class CineMetricsExplainer:
@@ -83,7 +96,7 @@ class CineMetricsExplainer:
         self.explainer = shap.TreeExplainer(self.model)
 
         # Warm-up pass to populate expected_value from tree leaf distributions
-        dummy_row = pd.DataFrame([{f: ("Unknown" if f in ["budget_tier", "primary_genre", "industry", "language_clean", "director", "lead_actor"] else 0.0) for f in self.feature_names}])
+        dummy_row = pd.DataFrame([{f: ("Unknown" if f in CATEGORICAL_FEATURE_COLS else 0.0) for f in self.feature_names}])
         _ = self.explainer.shap_values(dummy_row)
 
         t_init = (time.perf_counter() - t0) * 1000
@@ -123,7 +136,7 @@ class CineMetricsExplainer:
     def prepare_input_row(self, row: pd.DataFrame) -> pd.DataFrame:
         """Formats and validates an input sample row matching model schema."""
         row_clean = row[self.feature_names].copy()
-        for col in ["budget_tier", "primary_genre", "industry", "language_clean", "director", "lead_actor"]:
+        for col in CATEGORICAL_FEATURE_COLS:
             if col in row_clean.columns:
                 row_clean[col] = row_clean[col].fillna("Unknown").astype(str)
         

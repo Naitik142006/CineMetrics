@@ -2,7 +2,7 @@
 CineMetrics — Automated Temporal Lifecycle Recalibration
 Updates all movie predictions in cinemetrics.db according to their real-world release timeline:
 - Days to Release <= 0 or is_released: Concluded Run / Audited Actuals
-- 0 < Days to Release <= 7: Stage 4 Advance Pre-Sales Active (Bayesian Posterior R² >= 0.925)
+- 0 < Days to Release <= 7: Stage 4 Advance Pre-Sales Active (Bayesian Live Signal Update)
 - 7 < Days to Release <= 30: Stage 3 Pre-Release Blitz (Ensemble Multi-Modal)
 - 30 < Days to Release <= 90: Stage 2 Teaser / Trailer Campaign
 - Days to Release > 90: Stage 1 Announcement Prior (Structural Prior Model)
@@ -75,7 +75,7 @@ def recalibrate_all():
         elif days_to_release is not None and 0 < days_to_release <= 7:
             # Stage 4: Advance Bookings Open! Run Bayesian updating
             stage = "Stage 4: Advance Pre-Sales Active"
-            status_badge = "Stage 4 (R² ≥ 0.925)"
+            status_badge = "Release-Week Live Forecast"
             readiness_score = 96
             model_ver = "catboost_bayesian_stage4_v1"
             stats["Stage 4"] += 1

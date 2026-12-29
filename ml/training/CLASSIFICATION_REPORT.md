@@ -1,7 +1,7 @@
 # CineMetrics — Commercial Success Classification Evaluation Report
 
-**Execution Phase:** Phase 8 (Commercial Success Classification Modeling)  
-**Evaluation Split:** Out-of-Time Test Holdout (>= 2017 Releases / 398 Labeled Films)  
+**Execution Phase:** Phase 8 (Commercial Success Classification Modeling — v2, 36 features)  
+**Evaluation Split:** Out-of-Time Test Holdout (`2024–2026` Releases, all industries)  
 **Target Taxonomy:** 7-Tier Cinema Economics Hierarchy (`Disaster` to `Blockbuster`)  
 
 ---
@@ -10,12 +10,12 @@
 
 | Model Architecture | Quadratic Kappa (κ_w) | Macro F1 Score | Weighted F1 | Test Accuracy | Brier Score | Log Loss | Status |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Stratified Dummy Baseline** | `-0.0080` | `0.1397` | `0.1646` | `16.08%` | `1.6784` | `28.9848` | Benchmark |
-| **Regression-Derived Thresholding (Strategy 2)** | `0.1053` | `0.1060` | `0.1060` | `12.06%` | `1.6591` | `4.2163` | Benchmark |
-| **Multinomial Logistic Regression** | `0.1358` | `0.1694` | `0.2258` | `19.85%` | `0.8743` | `2.0298` | Benchmark |
-| **Balanced Random Forest** | `0.0924` | `0.1393` | `0.2069` | `18.84%` | `0.8850` | `2.0729` | Benchmark |
-| **LightGBM Classifier** | `0.1550` | `0.1362` | `0.1896` | `16.33%` | `0.9768` | `2.5029` | Benchmark |
-| **CatBoost Classifier (Production)** | `0.1695` | `0.1759` | `0.2582` | `23.87%` | `0.8521` | `1.9654` | 🌟 **PRODUCTION CHAMPION** |
+| **Stratified Dummy Baseline** | `-0.0436` | `0.1046` | `0.1250` | `13.68%` | `1.7264` | `29.8141` | Benchmark |
+| **Regression-Derived Thresholding (Strategy 2)** | `0.3628` | `0.1989` | `0.2224` | `22.17%` | `1.4687` | `3.7375` | Benchmark |
+| **Multinomial Logistic Regression** | `0.2712` | `0.2240` | `0.2457` | `28.77%` | `0.8664` | `2.0838` | Benchmark |
+| **Balanced Random Forest** | `0.2689` | `0.2133` | `0.2457` | `29.25%` | `0.8056` | `1.8233` | Benchmark |
+| **LightGBM Classifier** | `0.2920` | `0.2033` | `0.2375` | `25.47%` | `0.8558` | `1.9963` | Benchmark |
+| **CatBoost Classifier (Production)** | `0.2958` | `0.2218` | `0.2521` | `28.30%` | `0.8063` | `1.8087` | 🌟 **PRODUCTION CHAMPION** |
 
 ---
 
@@ -23,13 +23,13 @@
 
 | Commercial Tier | Economic Definition | Test Support | Precision | Recall | F1-Score |
 |---|---|:---:|:---:|:---:|:---:|
-| **Disaster** | `ROI < 0.4` | `25` | `0.0949` | `0.6000` | `0.1639` |
-| **Flop** | `0.4 <= ROI < 0.8` | `27` | `0.0885` | `0.3704` | `0.1429` |
-| **Below Average** | `0.8 <= ROI < 1.2` | `31` | `0.0000` | `0.0000` | `0.0000` |
-| **Average** | `1.2 <= ROI < 2.0` | `63` | `0.5000` | `0.0159` | `0.0308` |
-| **Hit** | `2.0 <= ROI < 2.5` | `31` | `0.1250` | `0.0645` | `0.0851` |
-| **Super Hit** | `2.5 <= ROI < 3.0` | `89` | `0.7419` | `0.2584` | `0.3833` |
-| **Blockbuster** | `ROI >= 3.0 & High Volume` | `132` | `0.5867` | `0.3333` | `0.4251` |
+| **Disaster** | `ROI < 0.4` | `41` | `0.3750` | `0.0732` | `0.1224` |
+| **Flop** | `0.4 <= ROI < 0.8` | `32` | `0.0667` | `0.0312` | `0.0426` |
+| **Below Average** | `0.8 <= ROI < 1.2` | `25` | `0.1639` | `0.4000` | `0.2326` |
+| **Average** | `1.2 <= ROI < 2.0` | `32` | `0.7500` | `0.0938` | `0.1667` |
+| **Hit** | `2.0 <= ROI < 2.5` | `9` | `0.0000` | `0.0000` | `0.0000` |
+| **Super Hit** | `2.5 <= ROI < 3.0` | `39` | `0.3929` | `0.5641` | `0.4632` |
+| **Blockbuster** | `ROI >= 3.0 & High Volume` | `34` | `0.4565` | `0.6176` | `0.5250` |
 
 ---
 
@@ -39,13 +39,13 @@ Rows: Actual Ground Truth | Columns: Predicted Tier
 
 | Actual \ Pred | Disaster | Flop | Below Average | Average | Hit | Super Hit | Blockbuster |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Disaster** | `15` | `7` | `0` | `0` | `0` | `2` | `1` |
-| **Flop** | `15` | `10` | `1` | `0` | `0` | `1` | `0` |
-| **Below Average** | `12` | `16` | `0` | `0` | `0` | `1` | `2` |
-| **Average** | `23` | `23` | `0` | `1` | `5` | `0` | `11` |
-| **Hit** | `11` | `7` | `0` | `0` | `2` | `2` | `9` |
-| **Super Hit** | `48` | `8` | `1` | `0` | `1` | `23` | `8` |
-| **Blockbuster** | `34` | `42` | `1` | `1` | `8` | `2` | `44` |
+| **Disaster** | `3` | `3` | `17` | `0` | `5` | `9` | `4` |
+| **Flop** | `3` | `1` | `13` | `1` | `2` | `6` | `6` |
+| **Below Average** | `0` | `3` | `10` | `0` | `3` | `5` | `4` |
+| **Average** | `1` | `3` | `8` | `3` | `5` | `5` | `7` |
+| **Hit** | `0` | `1` | `2` | `0` | `0` | `3` | `3` |
+| **Super Hit** | `1` | `2` | `8` | `0` | `5` | `22` | `1` |
+| **Blockbuster** | `0` | `2` | `3` | `0` | `2` | `6` | `21` |
 
 ---
 
@@ -53,16 +53,16 @@ Rows: Actual Ground Truth | Columns: Predicted Tier
 
 | Rank | Feature Identifier | Relative Importance (%) |
 |:---:|---|:---:|
-| 1 | `budget_tier` | `18.46%` |
-| 2 | `director` | `10.82%` |
-| 3 | `log_budget` | `10.59%` |
-| 4 | `primary_genre` | `10.15%` |
-| 5 | `lead_actor` | `9.72%` |
-| 6 | `industry` | `7.48%` |
-| 7 | `language_clean` | `6.31%` |
-| 8 | `release_month` | `4.09%` |
-| 9 | `genre_count` | `2.55%` |
-| 10 | `lead_actor_prior_hit_rate` | `2.47%` |
+| 1 | `log_budget` | `24.98%` |
+| 2 | `is_sequel_or_franchise` | `24.77%` |
+| 3 | `runtime_minutes_clean` | `6.91%` |
+| 4 | `certification_clean` | `5.69%` |
+| 5 | `director` | `4.78%` |
+| 6 | `industry` | `4.32%` |
+| 7 | `clash_count_14d` | `3.70%` |
+| 8 | `lead_actor_prior_avg_real_gross` | `2.86%` |
+| 9 | `is_weekend_release` | `2.71%` |
+| 10 | `director_prior_avg_real_gross` | `1.93%` |
 
 ---
 

@@ -8,6 +8,7 @@ Integrates Split Conformal Prediction intervals with executive capital risk metr
 - Dual-Currency Formatting: USD Millions & INR Crores
 """
 
+import json
 import math
 import logging
 from pathlib import Path
@@ -29,25 +30,28 @@ logger = logging.getLogger("FinancialRiskEngine")
 # Standard Foreign Exchange Conversion for Dual-Currency Reporting
 DEFAULT_INR_USD_RATE = 83.50  # ₹83.50 INR per 1 USD (matches backend config)
 CRORE_UNITS = 10_000_000.0   # 1 Crore = 10 Million INR
+SOUTH_INDIAN_MARKETS = {"Tollywood", "Kollywood", "Mollywood", "Sandalwood"}
 
 
 class FinancialRiskCalculator:
     """
-    Evaluates financial risk metrics and conformal prediction intervals for film investments.
+    Evaluates financial risk metrics and per-industry conformal prediction intervals for film investments.
     """
 
     def __init__(self, calibrator_path: Optional[Path] = None):
         self.calibrator_path = calibrator_path or (
-            ML_MODELS_DIR / "production" / "conformal_calibrator_v1.joblib"
+            ML_MODELS_DIR / "production" / "ensemble_conformal_calibrator_v1.joblib"
         )
+        if not self.calibrator_path.exists():
+            self.calibrator_path = ML_MODELS_DIR / "production" / "conformal_calibrator_v1.joblib"
         self.calibrator = None
         self.sigma_effective = 0.65  # Default empirical residual standard deviation in log10 space
+        self.market_quantiles: Dict[str, Dict[str, float]] = {}
 
         if self.calibrator_path.exists():
             try:
                 self.calibrator = joblib.load(str(self.calibrator_path))
                 logger.info(f"Loaded Conformal Calibrator from {self.calibrator_path}")
-                # Compute effective residual scale from calibrated 80% quantile: q80 / 1.28155
                 q80 = self.calibrator.quantiles.get(80, 0.837)
                 self.sigma_effective = max(q80 / 1.28155, 0.20)
                 logger.info(f"Derived effective log10 residual scale: sigma = {self.sigma_effective:.4f}")
@@ -55,6 +59,31 @@ class FinancialRiskCalculator:
                 logger.warning(f"Could not load conformal calibrator ({e}); using empirical default.")
         else:
             logger.warning(f"Conformal calibrator not found at {self.calibrator_path}; using empirical default.")
+
+        # Load per-industry conformal quantiles from active ensemble metadata when available
+        meta_path = ML_MODELS_DIR / "production" / "ensemble_metadata_v1.json"
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                self.market_quantiles = meta.get("market_conformal_quantiles", {}) or {}
+                if self.market_quantiles:
+                    logger.info(f"Loaded per-industry conformal quantiles for: {list(self.market_quantiles.keys())}")
+            except Exception as e:
+                logger.warning(f"Could not load per-industry conformal quantiles: {e}")
+
+    def _resolve_market_bucket(self, industry: Optional[str]) -> Optional[str]:
+        if not industry:
+            return None
+        ind = str(industry).strip()
+        if ind == "Hollywood":
+            return "Hollywood"
+        if ind == "Bollywood":
+            return "Bollywood"
+        if ind in SOUTH_INDIAN_MARKETS:
+            return "SouthIndian"
+        if ind in ("International", "Global"):
+            return "International"
+        return None
 
     def format_dual_currency(self, usd_amount: float) -> Dict[str, str]:
         """Formats a USD dollar figure into both USD Millions and INR Crores."""
@@ -70,8 +99,25 @@ class FinancialRiskCalculator:
     def compute_conformal_intervals(
         self,
         predicted_log10: float,
+        industry: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Generates distribution-free 80% and 95% conformal prediction intervals."""
+        """Generates distribution-free 80% and 95% conformal intervals (per-industry when calibrated)."""
+        bucket = self._resolve_market_bucket(industry)
+        mq = self.market_quantiles.get(bucket) if bucket else None
+        if mq and "q80" in mq and "q95" in mq:
+            q80 = float(mq["q80"])
+            q95 = float(mq["q95"])
+            pred_usd = 10.0 ** predicted_log10
+            return {
+                "expected_usd": pred_usd,
+                "pessimistic_usd_80": 10.0 ** (predicted_log10 - q80),
+                "optimistic_usd_80": 10.0 ** (predicted_log10 + q80),
+                "lower_usd_95": 10.0 ** (predicted_log10 - q95),
+                "upper_usd_95": 10.0 ** (predicted_log10 + q95),
+                "log_margin_80": q80,
+                "log_margin_95": q95,
+                "calibration_scope": bucket,
+            }
         if self.calibrator and hasattr(self.calibrator, "predict_intervals"):
             res = self.calibrator.predict_intervals(np.array([predicted_log10]))
             return {
@@ -82,9 +128,9 @@ class FinancialRiskCalculator:
                 "upper_usd_95": float(res["upper_usd_95"][0]),
                 "log_margin_80": float(res["log_margin_80"]),
                 "log_margin_95": float(res["log_margin_95"]),
+                "calibration_scope": "global",
             }
         else:
-            # Analytical fallback using empirical quantiles
             q80 = 0.837
             q95 = 1.415
             pred_usd = 10.0 ** predicted_log10
@@ -96,6 +142,7 @@ class FinancialRiskCalculator:
                 "upper_usd_95": 10.0 ** (predicted_log10 + q95),
                 "log_margin_80": q80,
                 "log_margin_95": q95,
+                "calibration_scope": "default",
             }
 
     def evaluate_financial_risk(
@@ -103,34 +150,32 @@ class FinancialRiskCalculator:
         predicted_log10: float,
         budget_usd: Optional[float] = None,
         movie_title: str = "Upcoming Title",
+        industry: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Calculates comprehensive executive downside risk metrics.
         """
-        # 1. Conformal Intervals
-        intervals = self.compute_conformal_intervals(predicted_log10)
+        # 1. Per-industry conformal intervals when available
+        intervals = self.compute_conformal_intervals(predicted_log10, industry=industry)
+        sigma_local = max(intervals["log_margin_80"] / 1.28155, 0.20)
         expected_gross = intervals["expected_usd"]
         pessimistic_gross = intervals["pessimistic_usd_80"]
         optimistic_gross = intervals["optimistic_usd_80"]
 
-        # Default budget heuristic if missing: 30% of expected gross or $20M
+        # Default budget heuristic if missing: 35% of expected gross or $15M
         clean_budget = budget_usd if (budget_usd and budget_usd > 10_000) else max(expected_gross * 0.35, 15_000_000.0)
         budget_log10 = math.log10(max(clean_budget, 1.0))
 
         # 2. Financial Downside Probabilities
-        # Z-scores in log10 space against effective residual scale
-        # P(Gross >= Budget)
-        z_be = (predicted_log10 - budget_log10) / self.sigma_effective
+        z_be = (predicted_log10 - budget_log10) / sigma_local
         prob_break_even = float(norm.cdf(z_be))
 
-        # P(Gross >= 2.5 * Budget) -> Commercial Profitability Threshold
         profit_target_log10 = budget_log10 + math.log10(2.5)
-        z_profit = (predicted_log10 - profit_target_log10) / self.sigma_effective
+        z_profit = (predicted_log10 - profit_target_log10) / sigma_local
         prob_commercial_profit = float(norm.cdf(z_profit))
 
-        # P(Gross < 0.5 * Budget) -> Catastrophic Write-Down
         disaster_target_log10 = budget_log10 + math.log10(0.5)
-        z_disaster = (disaster_target_log10 - predicted_log10) / self.sigma_effective
+        z_disaster = (disaster_target_log10 - predicted_log10) / sigma_local
         prob_disaster = float(norm.cdf(z_disaster))
 
         # 3. P&L Accounting

@@ -9,6 +9,7 @@ slowapi>=0.1.10
 
 # Database & Scheduling
 sqlalchemy>=2.0.43
+psycopg2-binary>=2.9.9
 apscheduler>=3.11.0
 
 # Data Processing & Validation

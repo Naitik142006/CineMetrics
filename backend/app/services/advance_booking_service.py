@@ -268,9 +268,9 @@ class AdvanceBookingEngine:
                 "delta_vs_stage3_pct": round(delta_pct, 2),
             },
             "accuracy_benchmarks": {
-                "expected_model_r2": 0.925,
-                "expected_mape_pct": 8.6,
-                "comparison": "Stage 3 Prior: R²=0.776, MAPE=22.4% -> Stage 4 Posterior: R²=0.925, MAPE=8.6%",
+                "is_empirically_backtested": False,
+                "calibration_method": "Bayesian prior-to-live-signal narrowing (heuristic until T-7 historical ground truth is archived)",
+                "comparison": "Stage 4 narrows uncertainty intervals dynamically using live pre-release demand signals and early critic reviews; empirical R² will be reported once T-7 ground-truth history is accumulated.",
             },
             "critical_wom_factor": {
                 "early_critic_score_pct": critic_score_pct,

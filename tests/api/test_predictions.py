@@ -65,7 +65,8 @@ def test_stage4_advance_booking_update(client, auth_headers):
     assert data["readiness_score"] == 98
     assert "bayesian_posterior" in data
     assert data["bayesian_posterior"]["uncertainty_reduction_pct"] > 50.0
-    assert data["accuracy_benchmarks"]["expected_model_r2"] >= 0.90
+    assert data["accuracy_benchmarks"]["is_empirically_backtested"] is False
+    assert "calibration_method" in data["accuracy_benchmarks"]
 
 
 def test_stage4_live_telemetry_sync_and_feed_ingest(client, auth_headers):

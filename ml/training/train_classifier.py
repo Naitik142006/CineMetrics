@@ -43,6 +43,7 @@ from catboost import CatBoostClassifier, CatBoostRegressor, Pool
 
 from ml.dataset_engineering.config import SNAPSHOTS_DATA_DIR, ML_MODELS_DIR
 from ml.dataset_engineering.success_categorizer import calculate_success_category
+from ml.feature_engineering.train_test_split import CATEGORICAL_FEATURES as V2_CAT_COLS, NUMERICAL_FEATURES as V2_NUM_COLS
 
 logging.basicConfig(
     level=logging.INFO,
@@ -65,35 +66,9 @@ TIER_ORDER: List[str] = [
 LABEL_TO_ID: Dict[str, int] = {name: idx for idx, name in enumerate(TIER_ORDER)}
 ID_TO_LABEL: Dict[int, str] = {idx: name for idx, name in enumerate(TIER_ORDER)}
 
-NUMERIC_FEATURES: List[str] = [
-    "log_budget",
-    "runtime_minutes_clean",
-    "genre_count",
-    "is_sequel_or_franchise",
-    "is_summer_season",
-    "is_holiday_season",
-    "is_weekend_release",
-    "release_month",
-    "release_quarter",
-    "director_prior_movies",
-    "director_prior_avg_real_gross",
-    "director_prior_avg_roi",
-    "director_prior_hit_rate",
-    "lead_actor_prior_movies",
-    "lead_actor_prior_avg_real_gross",
-    "lead_actor_prior_avg_roi",
-    "lead_actor_prior_hit_rate",
-    "studio_prior_movies",
-]
+NUMERIC_FEATURES: List[str] = list(V2_NUM_COLS)
 
-CATEGORICAL_FEATURES: List[str] = [
-    "budget_tier",
-    "primary_genre",
-    "industry",
-    "language_clean",
-    "director",
-    "lead_actor",
-]
+CATEGORICAL_FEATURES: List[str] = list(V2_CAT_COLS)
 
 ALL_FEATURES: List[str] = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
@@ -207,7 +182,7 @@ def train_baseline_logistic(
             (
                 "cat",
                 OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-                ["budget_tier", "primary_genre", "industry", "language_clean"],
+                ["budget_tier", "primary_genre", "industry", "language_clean", "certification_clean"],
             ),
         ],
         remainder="drop",
@@ -349,14 +324,17 @@ def train_catboost_production(
     cat_model = CatBoostClassifier(
         loss_function="MultiClass",
         eval_metric="MultiClass",
-        iterations=800,
-        learning_rate=0.05,
+        iterations=1200,
+        learning_rate=0.045,
         depth=6,
-        l2_leaf_reg=3.0,
+        l2_leaf_reg=5.0,
+        max_ctr_complexity=2,
+        one_hot_max_size=12,
         auto_class_weights="Balanced",
+        task_type="GPU",
         random_seed=42,
-        early_stopping_rounds=50,
-        verbose=100,
+        early_stopping_rounds=60,
+        verbose=150,
     )
 
     cat_model.fit(train_pool, eval_set=val_pool, use_best_model=True)
@@ -372,8 +350,8 @@ def generate_classification_report(results: List[Dict[str, Any]], cat_model: Cat
     """Generates comprehensive markdown report."""
     md = []
     md.append("# CineMetrics — Commercial Success Classification Evaluation Report\n")
-    md.append("**Execution Phase:** Phase 8 (Commercial Success Classification Modeling)  ")
-    md.append("**Evaluation Split:** Out-of-Time Test Holdout (>= 2017 Releases / 398 Labeled Films)  ")
+    md.append("**Execution Phase:** Phase 8 (Commercial Success Classification Modeling — v2, 36 features)  ")
+    md.append("**Evaluation Split:** Out-of-Time Test Holdout (`2024–2026` Releases, all industries)  ")
     md.append("**Target Taxonomy:** 7-Tier Cinema Economics Hierarchy (`Disaster` to `Blockbuster`)  \n")
     md.append("---\n")
 

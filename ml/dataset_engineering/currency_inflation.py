@@ -18,9 +18,10 @@ USD_TO_INR_RATES = {
     2010: 45.73, 2011: 46.67, 2012: 53.44, 2013: 58.60, 2014: 61.03,
     2015: 64.15, 2016: 67.20, 2017: 65.12, 2018: 68.39, 2019: 70.42,
     2020: 74.10, 2021: 73.92, 2022: 78.60, 2023: 82.56, 2024: 83.50,
+    2025: 86.50, 2026: 87.50,
 }
 
-# US Consumer Price Index (CPI-U) Annual Averages (1980 - 2024)
+# US Consumer Price Index (CPI-U) Annual Averages (1980 - 2026)
 # Reference: US Bureau of Labor Statistics (BLS)
 US_CPI_SERIES = {
     1980: 82.4, 1981: 90.9, 1982: 96.5, 1983: 99.6, 1984: 103.9,
@@ -32,6 +33,7 @@ US_CPI_SERIES = {
     2010: 218.1, 2011: 224.9, 2012: 229.6, 2013: 233.0, 2014: 236.7,
     2015: 237.0, 2016: 240.0, 2017: 245.1, 2018: 251.1, 2019: 255.7,
     2020: 258.8, 2021: 271.0, 2022: 292.7, 2023: 304.7, 2024: 314.2,
+    2025: 322.0, 2026: 329.0,
 }
 
 CPI_2024_BASELINE = US_CPI_SERIES[2024]
@@ -81,7 +83,7 @@ def convert_inr_to_usd(amount_inr: Optional[float], release_year: Optional[int])
         return None
 
     year = int(release_year) if release_year and not math.isnan(release_year) else 2020
-    year = min(max(year, 1980), 2024)
+    year = min(max(year, 1980), 2026)
     fx_rate = USD_TO_INR_RATES.get(year, 83.50)
     return round(amount_inr / fx_rate, 2)
 
@@ -95,7 +97,7 @@ def deflate_to_constant_2024_usd(nominal_usd: Optional[float], release_year: Opt
         return None
 
     year = int(release_year) if release_year and not math.isnan(release_year) else 2024
-    year = min(max(year, 1980), 2024)
+    year = min(max(year, 1980), 2026)
     cpi_year = US_CPI_SERIES.get(year, CPI_2024_BASELINE)
 
     deflation_factor = CPI_2024_BASELINE / cpi_year

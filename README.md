@@ -10,7 +10,21 @@
 
 ## Overview
 
-**CineMetrics** is a full-stack cinema box-office forecasting and risk-intelligence platform covering **Hollywood** and **Indian cinema** (Bollywood, Tollywood, Kollywood, Mollywood, Sandalwood). It combines a 3-way gradient-boosted stacking ensemble, TreeSHAP feature attribution, split-conformal confidence intervals, Bayesian Stage 4 pre-sale recalibration, and live upcoming release tracking inside a React + TypeScript terminal.
+**CineMetrics** is a full-stack cinema box-office forecasting and risk-intelligence platform covering **Hollywood** and **Indian cinema** (Bollywood, Tollywood, Kollywood, Mollywood, Sandalwood). Trained on **21,033 verified movies** (`19,688` dated with real revenue `> $10k`, zero synthetic datasets) with **36 point-in-time engineered features** (per-entity talent history, industry familiarity, top-3 ensemble star power, true franchise momentum, ±7d competition clash density, festival calendar, MPAA/CBFC certification, and `budget_is_imputed`), it combines a CatBoost + LightGBM + XGBoost stacking ensemble, exact weighted TreeSHAP attribution, **per-industry split-conformal intervals**, and release-week live telemetry recalibration inside a React + TypeScript terminal.
+
+### Model Benchmarks (v2.0 — Out-of-Time `2024–2026` Holdout)
+
+| Slice | `n` | Test R² | RMSE (Log10) | SMAPE (%) |
+|---|---:|:---:|:---:|:---:|
+| **ALL Test (`2024–2026`)** | 1,361 | **`0.6386`** | `0.7257` | `99.62%` |
+| **Observed Budget (`2024–2026`)** | 212 | **`0.6857`** | `0.6023` | `82.18%` |
+| **Hollywood (`2024–2026`)** | 111 | **`0.7112`** | `0.4364` | `71.43%` |
+| **South Indian Observed Budget** | 63 | **`0.5670`** | `0.7289` | `92.65%` |
+| **Bollywood Observed Budget** | 46 | **`0.4457`** | `0.7174` | `89.71%` |
+
+- **Conformal Coverage (`2024–2026`):** `80%` target → **`75.75%`** | `95%` target → **`93.24%`** *(per-industry quantiles served live)*
+- **7-Tier Success Classifier (v2, 36 features):** Quadratic Weighted Kappa **`0.2958`** | Macro-F1 **`0.2218`** *(regression-derived QWK **`0.3628`**)*
+- **Full Reports:** [PRODUCTION_MODEL_REPORT.md](ml/training/PRODUCTION_MODEL_REPORT.md) · [CLASSIFICATION_REPORT.md](ml/training/CLASSIFICATION_REPORT.md)
 
 ---
 
@@ -84,7 +98,13 @@ cd frontend
 npm run dev
 ```
 
-- **Web App:** `http://localhost:5173` *(click **Sign In** → **Create Account** on first visit)*
+**Option C — Docker Compose (PostgreSQL + Backend + Nginx Frontend):**
+```bash
+docker compose up --build
+```
+*(Note: trained model artifacts in `ml/models/production/` are `.gitignore`d and mounted as a local volume. Run the training pipeline once locally or mount pre-built artifacts before starting containers.)*
+
+- **Web App:** `http://localhost:5173` *(or `http://localhost` with Docker; click **Sign In** → **Create Account** on first visit)*
 - **API Docs (Swagger):** `http://localhost:8000/docs`
 - **Health Check:** `http://localhost:8000/api/v1/health`
 

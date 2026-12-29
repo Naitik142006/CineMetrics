@@ -111,11 +111,13 @@ def simulate_what_if(req: WhatIfSimulationRequest, db: Session = Depends(get_db)
         predicted_log10=expl_base["predicted_value_log10"],
         budget_usd=baseline_dict["budget_clean_usd"],
         movie_title=movie.primary_title,
+        industry=baseline_dict.get("industry"),
     )
     risk_pert = explainer_service.risk_calculator.evaluate_financial_risk(
         predicted_log10=expl_pert["predicted_value_log10"],
         budget_usd=perturbed_dict["budget_clean_usd"],
         movie_title=movie.primary_title,
+        industry=perturbed_dict.get("industry"),
     )
 
     from backend.app.core.config import settings

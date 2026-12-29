@@ -1,59 +1,79 @@
-# CineMetrics — Production Machine Learning Model Evaluation Report
+# CineMetrics — Production Machine Learning Model Evaluation Report (v2)
 
-**Generated:** 2026-12-28 UTC  
-**Features:** 28 (22 numerical + 6 categorical) — per-entity temporally isolated talent history + industry familiarity  
-**Splits:** Train (`<= 2013`): **7,782** | Val (`2014–2016`): **651** | Out-of-Time Test (`>= 2017`): **605**
-
----
-
-## 1. Out-of-Time Test Set Leaderboard (`>= 2017` Holdout, 605 films)
-
-| Model Architecture | Previous Test RMSE / R² | Retrained Test RMSE (Log10) | Retrained Test R² | Test SMAPE (%) | Status |
-|---|:---:|:---:|:---:|:---:|:---:|
-| **LightGBM Regressor** | `0.7642` / `0.4764` | **`0.7428`** | **`0.5053`** | **`97.43%`** | Blend weight `0.731` |
-| **Stacked Ensemble (Serving)** | `0.7668` / `0.4728` | **`0.7442`** | **`0.5035`** | **`98.91%`** | Production Serving |
-| **XGBoost Regressor** | `0.7862` / `0.4458` | `0.7654` | `0.4748` | `100.72%` | Blend weight `0.000` |
-| **CatBoost Regressor** | `0.7850` / `0.4475` | `0.7693` | `0.4694` | `104.75%` | Blend weight `0.269` |
-
-*(Baseline reference from Phase 6: Naive Mean `RMSE 1.0652 / R² -0.0172`, Simple OLS `RMSE 0.9706 / R² 0.1554`, Ridge `RMSE 0.8928 / R² 0.2854`, Random Forest `RMSE 0.7743 / R² 0.4625`.)*
+**Generated:** 2026-12-29 18:56 UTC  
+**Silver Lakehouse v2:** **21,056** verified movies (**19,711** dated w/ revenue `> $10k`, zero synthetic datasets)  
+**Features:** **36** (29 numerical + 7 categorical) — per-entity temporally isolated talent history, industry familiarity, top-3 cast equity, true franchise momentum, ±7d competition clash density, festival calendar, MPAA/CBFC certification, and `budget_is_imputed`  
+**Splits:** Train (`<= 2021`): **17,502** | Val (`2022–2023`): **825** | Out-of-Time Test (`2024–2026`): **1,361** *(all major industries represented in every split)*
 
 ---
 
-## 2. Conformal Prediction Uncertainty Calibration (Stacked Ensemble)
+## 1. Out-of-Time Model Leaderboard (`2024–2026` Holdout & `2022–2023` Validation)
 
-| Target Confidence Level | Empirical Test Coverage (PICP) | Previous Coverage |
-|:---:|:---:|:---:|
-| **80% Prediction Interval** | **`74.55%`** | `74.38%` |
-| **95% Prediction Interval** | **`94.21%`** | `93.39%` |
+| Model | Val RMSE (`2022-23`) | Val R² | Test RMSE (`2024-26`) | Test R² | Test SMAPE (%) | Serve Weight |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Stacked Ensemble (Serving)** | `0.6627` | `0.6072` | **`0.7257`** | **`0.6386`** | `99.62%` | **Serving** |
+| **CatBoost Regressor** | `0.6757` | `0.5917` | `0.7308` | `0.6336` | `99.91%` | `0.294` |
+| **LightGBM Regressor** | `0.6650` | `0.6045` | `0.7319` | `0.6325` | `100.06%` | `0.706` |
+| **XGBoost Regressor** | `0.6728` | `0.5952` | `0.7478` | `0.6163` | `101.80%` | `0.000` |
 
 ---
 
-## 3. CatBoost Top 10 Feature Importance (After Fixing Per-Entity Temporal Isolation)
+## 2. Per-Industry Out-of-Time Accuracy (`2024–2026` Test Holdout)
 
-| Rank | Feature Identifier | Relative Importance (%) |
+| Slice | n | RMSE (Log10) | R² | SMAPE (%) |
+|---|---:|:---:|:---:|:---:|
+| **ALL Test (2024-2026)** | 1361 | `0.7257` | `0.6386` | `99.62%` |
+| **Observed Budget (2024-2026)** | 212 | `0.6023` | `0.6857` | `82.18%` |
+| **Hollywood (2024-2026)** | 111 | `0.4364` | `0.7112` | `71.43%` |
+| **Hollywood Observed Budget** | 103 | `0.4381` | `0.6652` | `72.42%` |
+| **Bollywood (2024-2026)** | 222 | `1.0254` | `0.2665` | `127.20%` |
+| **Bollywood Observed Budget** | 46 | `0.7174` | `0.4457` | `89.71%` |
+| **South Indian (2024-2026)** | 1011 | `0.6625` | `0.4941` | `96.49%` |
+| **South Indian Observed Budget** | 63 | `0.7289` | `0.5670` | `92.65%` |
+
+### Out-of-Time Mainstream Theatrical Slice (`revenue >= $0.5M`, `2024–2026`)
+
+| Slice | n | RMSE (Log10) | R² | SMAPE (%) |
+|---|---:|:---:|:---:|:---:|
+| **Bollywood (`>= $0.5M`)** | 96 | `0.5915` | `0.0641` | `83.46%` |
+| **South Indian (`>= $0.5M`)** | 229 | `0.8546` | `-1.4986` | `115.88%` |
+| **ALL Mainstream (`>= $0.5M`)** | 445 | `0.7176` | `0.1805` | `96.68%` |
+
+### Validation Recovery-Era Accuracy (`2022–2023`)
+
+| Slice | n | RMSE (Log10) | R² | SMAPE (%) |
+|---|---:|:---:|:---:|:---:|
+| **ALL Val (2022-2023)** | 825 | `0.6627` | `0.6072` | `89.87%` |
+| **Observed Budget (2022-2023)** | 378 | `0.5929` | `0.6401` | `77.61%` |
+| **Hollywood (2022-2023)** | 301 | `0.6812` | `0.6689` | `86.75%` |
+| **Bollywood (2022-2023)** | 114 | `0.6306` | `0.4825` | `91.52%` |
+| **South Indian (2022-2023)** | 225 | `0.6246` | `0.3224` | `89.24%` |
+
+---
+
+## 3. Conformal Uncertainty Calibration (Stacked Ensemble)
+
+- **80% Interval Empirical Test Coverage:** `75.75%`
+- **95% Interval Empirical Test Coverage:** `93.24%`
+
+---
+
+## 4. Top 15 CatBoost Feature Importances
+
+| Rank | Feature | Importance (%) |
 |:---:|---|:---:|
-| 1 | `log_budget` | `30.09%` |
-| 2 | `director_prior_avg_real_gross` | **`11.95%`** *(up from `3.28%`!)* |
-| 3 | `budget_tier` | `7.21%` |
-| 4 | `lead_actor_prior_avg_real_gross` | **`6.84%`** *(up from `<2.8%`!)* |
-| 5 | `director` | `6.77%` |
-| 6 | `genre_count` | `4.78%` |
-| 7 | `primary_genre` | `4.30%` |
-| 8 | `studio_prior_movies` | `4.27%` |
-| 9 | `runtime_minutes_clean` | `4.17%` |
-| 10 | `lead_actor` | `3.67%` |
-
----
-
-## 4. Counterfactual & Cross-Market Sanity Verification
-
-- **Bollywood (`$18M`, Hindi):** Local stars (**Ajay Devgn `$60.7M`**, **Shah Rukh Khan `$55.1M`**) out-predict Hollywood outsiders (**Tom Cruise `$48.2M`**, **Robert Downey Jr. `$47.0M`**) when `lead_actor_industry_familiarity = 0.0`.
-- **Hollywood (`$180M`, English):** Local stars (**Tom Cruise `$627.5M`**, **Robert Downey Jr. `$518.3M`**) out-predict Indian outsiders (**Prabhas `$456.4M`**, **Shah Rukh Khan `$454.3M`**).
-- **Budget Monotonicity (Hollywood Action):** `$10M → $96.8M`, `$50M → $268.6M`, `$150M → $484.5M`, `$250M → $735.9M`.
-- **Seasonality (Hollywood Action, `$100M`):** Feb `$234.2M` < Dec `$364.7M` < Jul `$409.0M`.
-- **Weighted CatBoost + LightGBM TreeSHAP Additivity:** Verified to machine precision (`8.88e-16` to `1.07e-14`).
-
----
-
-## 5. Known Historical Data Note
-The historical `test_v1` (`>= 2017`) holdout contains Hollywood releases (`605/605`) because raw Bollywood entries in the upstream Kaggle dataset lacked `release_year` and were mapped into `train_v1`. Acquiring dated historical Indian box-office rows remains the highest-leverage data improvement for future retraining.
+| 1 | `log_budget` | `25.27%` |
+| 2 | `budget_is_imputed` | `13.59%` |
+| 3 | `director_prior_avg_real_gross` | `8.37%` |
+| 4 | `director` | `7.52%` |
+| 5 | `is_sequel_or_franchise` | `5.97%` |
+| 6 | `runtime_minutes_clean` | `4.91%` |
+| 7 | `certification_clean` | `3.41%` |
+| 8 | `studio_prior_movies` | `3.40%` |
+| 9 | `cast_top3_prior_avg_real_gross` | `3.00%` |
+| 10 | `clash_count_14d` | `2.72%` |
+| 11 | `industry` | `2.29%` |
+| 12 | `language_clean` | `2.14%` |
+| 13 | `primary_genre` | `2.09%` |
+| 14 | `lead_actor` | `2.01%` |
+| 15 | `clash_budget_log_14d` | `1.84%` |

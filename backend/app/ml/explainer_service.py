@@ -52,11 +52,12 @@ class ExplainerService:
         # Budget extraction: use argument if given, else check features
         effective_budget = budget_usd or features.get("budget_clean_usd") or features.get("budget_usd")
 
-        # 2. Conformal Uncertainty & Financial Risk
+        # 2. Per-Industry Conformal Uncertainty & Financial Risk
         risk_profile = self.risk_calculator.evaluate_financial_risk(
             predicted_log10=pred_log10,
             budget_usd=effective_budget,
             movie_title=movie_title,
+            industry=features.get("industry"),
         )
 
         total_latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)

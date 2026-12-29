@@ -30,40 +30,11 @@ logger = logging.getLogger("TrainCatBoost")
 PRODUCTION_MODELS_DIR = BASE_DIR / "ml" / "models" / "production"
 PRODUCTION_MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Feature definitions for CatBoost
-NUM_COLS = [
-    "log_budget",
-    "runtime_minutes_clean",
-    "genre_count",
-    "is_sequel_or_franchise",
-    "is_summer_season",
-    "is_holiday_season",
-    "is_weekend_release",
-    "release_month",
-    "release_quarter",
-    "director_prior_movies",
-    "director_prior_avg_real_gross",
-    "director_prior_avg_roi",
-    "director_prior_hit_rate",
-    "director_industry_prior_movies",
-    "director_industry_familiarity",
-    "lead_actor_prior_movies",
-    "lead_actor_prior_avg_real_gross",
-    "lead_actor_prior_avg_roi",
-    "lead_actor_prior_hit_rate",
-    "lead_actor_industry_prior_movies",
-    "lead_actor_industry_familiarity",
-    "studio_prior_movies",
-]
+from ml.feature_engineering.train_test_split import CATEGORICAL_FEATURES, NUMERICAL_FEATURES
 
-CAT_COLS = [
-    "budget_tier",
-    "primary_genre",
-    "industry",
-    "language_clean",
-    "director",
-    "lead_actor",
-]
+# Feature definitions imported from canonical Gold Feature Store schema
+NUM_COLS = list(NUMERICAL_FEATURES)
+CAT_COLS = list(CATEGORICAL_FEATURES)
 
 ALL_MODEL_COLS = NUM_COLS + CAT_COLS
 

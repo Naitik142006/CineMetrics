@@ -43,37 +43,67 @@ class PredictionLifecycleService:
         self._load_talent_cache()
 
     def _load_talent_cache(self):
-        """Loads historical talent equity & industry-familiarity benchmarks from training snapshots."""
+        """Loads latest cumulative historical talent & franchise benchmarks from concluded snapshots (zero future leakage)."""
         self.director_cache = {}
         self.actor_cache = {}
-        self.director_industries: Dict[str, set] = {}
-        self.actor_industries: Dict[str, set] = {}
+        self.director_industries: Dict[str, Dict[str, int]] = {}
+        self.actor_industries: Dict[str, Dict[str, int]] = {}
+        self.franchise_cache: Dict[str, Dict[str, float]] = {}
+        self.industry_clash_medians: Dict[str, Tuple[float, float]] = {}
         try:
-            train_path = SNAPSHOTS_DATA_DIR / "train_v1.parquet"
-            if train_path.exists():
-                df_train = pd.read_parquet(train_path)
-                for _, r in df_train.iterrows():
-                    d = str(r.get("director", ""))
-                    a = str(r.get("lead_actor", ""))
-                    ind = str(r.get("industry", "")).strip()
-                    if d and d != "Unknown":
-                        self.director_cache[d] = {
-                            "movies": float(r.get("director_prior_movies", 0)),
-                            "avg_gross": float(r.get("director_prior_avg_real_gross", 0)),
-                            "avg_roi": float(r.get("director_prior_avg_roi", 0)),
-                            "hit_rate": float(r.get("director_prior_hit_rate", 0)),
+            frames = []
+            for fn in ("train_v1.parquet", "val_v1.parquet", "test_v1.parquet"):
+                p = SNAPSHOTS_DATA_DIR / fn
+                if p.exists():
+                    frames.append(pd.read_parquet(p))
+            if frames:
+                df_hist = pd.concat(frames, ignore_index=True)
+                # Track industry movie COUNTS from concluded films (prevents 1 stray row granting native status)
+                for col_name, target_dict in [("director", self.director_industries), ("lead_actor", self.actor_industries)]:
+                    sub = df_hist[[col_name, "industry"]].dropna()
+                    for n, ind in zip(sub[col_name].astype(str), sub["industry"].astype(str)):
+                        if n and n != "Unknown" and ind:
+                            counts = target_dict.setdefault(n, {})
+                            counts[ind] = counts.get(ind, 0) + 1
+
+                # Compute fresh cumulative stats across concluded films (used ONLY for live inference!)
+                has_rev = df_hist["target_revenue_raw"].notna() & (df_hist["target_revenue_raw"] > 10_000)
+                df_r = df_hist[has_rev].copy()
+                df_r["_hit"] = df_r["target_success_class"].isin(["Blockbuster", "Super Hit", "Hit"]).astype(float)
+                df_r["_roi"] = df_r["target_roi"].fillna(1.0).astype(float)
+
+                for name, grp in df_r.groupby("director"):
+                    n_s = str(name)
+                    if n_s and n_s != "Unknown":
+                        self.director_cache[n_s] = {
+                            "movies": float(len(grp)),
+                            "avg_gross": float(grp["target_revenue_raw"].mean()),
+                            "avg_roi": float(grp["_roi"].mean()),
+                            "hit_rate": float(grp["_hit"].mean()),
                         }
-                        if ind:
-                            self.director_industries.setdefault(d, set()).add(ind)
-                    if a and a != "Unknown":
-                        self.actor_cache[a] = {
-                            "movies": float(r.get("lead_actor_prior_movies", 0)),
-                            "avg_gross": float(r.get("lead_actor_prior_avg_real_gross", 0)),
-                            "avg_roi": float(r.get("lead_actor_prior_avg_roi", 0)),
-                            "hit_rate": float(r.get("lead_actor_prior_hit_rate", 0)),
+                for name, grp in df_r.groupby("lead_actor"):
+                    n_s = str(name)
+                    if n_s and n_s != "Unknown":
+                        self.actor_cache[n_s] = {
+                            "movies": float(len(grp)),
+                            "avg_gross": float(grp["target_revenue_raw"].mean()),
+                            "avg_roi": float(grp["_roi"].mean()),
+                            "hit_rate": float(grp["_hit"].mean()),
                         }
-                        if ind:
-                            self.actor_industries.setdefault(a, set()).add(ind)
+                if "collection_name" in df_r.columns:
+                    fr_sub = df_r[df_r["collection_name"].notna() & (df_r["collection_name"].astype(str) != "")]
+                    for cname, grp in fr_sub.groupby(fr_sub["collection_name"].astype(str).str.lower().str.strip()):
+                        self.franchise_cache[cname] = {
+                            "movies": float(len(grp)),
+                            "avg_gross": float(grp["target_revenue_raw"].mean()),
+                        }
+                if "clash_count_14d" in df_hist.columns and "clash_budget_log_14d" in df_hist.columns:
+                    recent_df = df_hist[df_hist["release_year"].fillna(0) >= 2018]
+                    for ind, grp in recent_df.groupby("industry"):
+                        self.industry_clash_medians[str(ind)] = (
+                            float(grp["clash_count_14d"].median() or 2.0),
+                            float(grp["clash_budget_log_14d"].median() or 7.5),
+                        )
 
             # Supplement marquee industry benchmarks for Pan-Indian and Global talent (with home industry tags)
             marquee_directors = {
@@ -93,7 +123,9 @@ class PredictionLifecycleService:
             }
             for d, stats in marquee_directors.items():
                 inds = stats.pop("industries")
-                self.director_industries.setdefault(d, set()).update(inds)
+                d_counts = self.director_industries.setdefault(d, {})
+                for ind_name in inds:
+                    d_counts[ind_name] = max(d_counts.get(ind_name, 0), 3)
                 if d not in self.director_cache or self.director_cache[d]["avg_gross"] < stats["avg_gross"]:
                     self.director_cache[d] = stats
 
@@ -115,7 +147,9 @@ class PredictionLifecycleService:
             }
             for a, stats in marquee_actors.items():
                 inds = stats.pop("industries")
-                self.actor_industries.setdefault(a, set()).update(inds)
+                a_counts = self.actor_industries.setdefault(a, {})
+                for ind_name in inds:
+                    a_counts[ind_name] = max(a_counts.get(ind_name, 0), 3)
                 if a not in self.actor_cache or self.actor_cache[a]["avg_gross"] < stats["avg_gross"]:
                     self.actor_cache[a] = stats
 
@@ -231,12 +265,12 @@ class PredictionLifecycleService:
             desc = "Theatrical run concluded; audited box office actuals synchronized."
             is_stage4_active = False
         elif days_to_release is not None and 0 < days_to_release <= 7:
-            # Final 7 days: Stage 4 advance bookings & multiplex pre-sales are ACTIVE!
-            status_badge = "Stage 4 (R² ≥ 0.925)"
+            # Final 7 days: Stage 4 advance bookings & live demand signals are ACTIVE
+            status_badge = "Release-Week Live Forecast"
             stage = "Stage 4: Advance Pre-Sales Active"
             score = max(score, 96)
             forecast_permitted = True
-            desc = f"Advance multiplex booking run-rate available ({days_to_release}d to release); high-precision Stage 4 Bayesian update active (MAPE ±8.6%)."
+            desc = f"Release-week live telemetry active ({days_to_release}d to release); Bayesian narrowing applied on top of the structural forecast."
             is_stage4_active = True
         elif days_to_release is not None and 7 < days_to_release <= 30:
             # 1 to 4 weeks: Stage 3 Pre-Release Blitz
@@ -354,17 +388,19 @@ class PredictionLifecycleService:
 
         def _market_fit_stats(name: str, first_name: str, cache: dict, ind_cache: dict):
             base = cache.get(name, cache.get(first_name, {"movies": 0.0, "avg_gross": 0.0, "avg_roi": 0.0, "hit_rate": 0.0}))
-            known_inds = ind_cache.get(name, ind_cache.get(first_name, set()))
-            if not known_inds or target_industry in ("Global", "International", "Unknown"):
+            ind_counts = ind_cache.get(name, ind_cache.get(first_name, {}))
+            if not ind_counts or target_industry in ("Global", "International", "Unknown"):
                 return dict(base), base["movies"], 1.0 if base["movies"] > 0 else 0.0
 
-            # Check direct market match or pan-Indian crossover
-            is_direct_match = target_industry in known_inds
-            is_pan_indian_match = is_target_indian and bool(known_inds & indian_industries)
+            total_cnt = max(sum(ind_counts.values()), 1)
+            direct_cnt = ind_counts.get(target_industry, 0)
+            direct_share = direct_cnt / total_cnt
+            pan_ind_cnt = sum(v for k, v in ind_counts.items() if k in indian_industries)
 
-            if is_direct_match:
-                return dict(base), base["movies"], 1.0
-            if is_pan_indian_match:
+            # Native market match requires substantial presence (>= 20% share or >= 3 films in market)
+            if direct_cnt >= 3 or direct_share >= 0.20:
+                return dict(base), float(max(direct_cnt, base["movies"] * direct_share)), min(1.0, max(0.7, direct_share))
+            if is_target_indian and (pan_ind_cnt / total_cnt) >= 0.20:
                 # Indian crossover stars retain strong (slightly moderated) pan-India appeal
                 scaled = {
                     "movies": base["movies"],
@@ -375,7 +411,6 @@ class PredictionLifecycleService:
                 return scaled, round(base["movies"] * 0.5, 1), 0.5
 
             # True cross-market outsider (e.g. Hollywood star in Indian film or Indian star in Hollywood film)
-            # Zero prior films in target market: discount global box-office pull substantially
             scaled = {
                 "movies": base["movies"],
                 "avg_gross": base["avg_gross"] * 0.12,
@@ -392,21 +427,75 @@ class PredictionLifecycleService:
         act_first = raw_actor.split(",")[0].strip() if "," in raw_actor else raw_actor
         a_stats, a_ind_movies, a_ind_fam = _market_fit_stats(raw_actor, act_first, self.actor_cache, self.actor_industries)
 
-        # Match training language_clean bucketization
+        # Match training language_clean & certification_clean bucketization
         top_languages = {"en", "hi", "te", "ta", "ml", "kn", "fr", "es"}
         raw_lang = str(movie.get("original_language", "en") or "en").strip().lower()
         lang_clean = raw_lang if raw_lang in top_languages else "other"
 
+        from ml.feature_engineering.feature_pipeline import clean_certification, is_festival_window
+        day = 15
+        dow = 4
+        try:
+            dt_obj = datetime.fromisoformat(rel_date_str.split("T")[0])
+            day = dt_obj.day
+            dow = dt_obj.weekday()
+        except Exception:
+            pass
+        is_festival = float(is_festival_window(month, day, target_industry))
+        cert_clean = clean_certification(movie.get("mpaa_rating") or movie.get("certification"))
+
+        # Franchise lookup from real concluded collection averages
+        fr_movies = 0.0
+        fr_avg_gross = 0.0
+        coll_name = str(movie.get("collection_name") or "").strip().lower()
+        if coll_name and coll_name in self.franchise_cache:
+            fr_movies = self.franchise_cache[coll_name]["movies"]
+            fr_avg_gross = self.franchise_cache[coll_name]["avg_gross"]
+            is_sequel = 1.0
+        elif is_sequel == 1.0:
+            tl = title.lower()
+            for cname, cstats in self.franchise_cache.items():
+                if len(cname) >= 5 and cname.replace(" collection", "") in tl:
+                    fr_movies = cstats["movies"]
+                    fr_avg_gross = cstats["avg_gross"]
+                    break
+
+        # Top-3 cast weighted prior star power (matches training formula 0.55 / 0.28 / 0.17)
+        cast_raw = movie.get("cast_list") or movie.get("supporting_cast") or []
+        if isinstance(cast_raw, str):
+            cast_raw = [x.strip() for x in cast_raw.split(",") if x.strip()]
+        c_names = [act_first] + [str(x).strip() for x in cast_raw[:2]]
+        c_weights = [0.55, 0.28, 0.17]
+        cw_sum = 0.0
+        cv_sum = 0.0
+        for cname, cw in zip(c_names, c_weights):
+            if cname and cname != "Unknown":
+                st, _, fam = _market_fit_stats(cname, cname, self.actor_cache, self.actor_industries)
+                if st["movies"] > 0:
+                    cv_sum += cw * st["avg_gross"]
+                    cw_sum += cw
+        cast_top3_avg = (cv_sum / cw_sum) if cw_sum > 0 else a_stats["avg_gross"]
+
+        clash_cnt_def, clash_bud_def = self.industry_clash_medians.get(target_industry, (2.0, 7.5))
+        raw_bud = movie.get("budget_clean_usd") or movie.get("budget_usd")
+        budget_is_imputed = 0.0 if (raw_bud and float(raw_bud) > 10_000) else 1.0
+
         row = {
             "log_budget": log_budget,
-            "runtime_minutes_clean": float(movie.get("runtime_minutes_clean", 130.0) or 130.0),
+            "budget_is_imputed": budget_is_imputed,
+            "runtime_minutes_clean": float(movie.get("runtime_minutes_clean", 140.0 if is_target_indian else 115.0) or (140.0 if is_target_indian else 115.0)),
             "genre_count": genre_count,
             "is_sequel_or_franchise": is_sequel,
+            "franchise_prior_movies": fr_movies,
+            "franchise_prior_avg_real_gross": fr_avg_gross,
             "is_summer_season": 1.0 if month in (5, 6, 7) else 0.0,
             "is_holiday_season": 1.0 if month in (10, 11, 12) else 0.0,
-            "is_weekend_release": 1.0,
+            "is_festival_release": is_festival,
+            "is_weekend_release": 1.0 if dow in (4, 5) else 0.0,
             "release_month": float(month),
             "release_quarter": float(quarter),
+            "clash_count_14d": float(movie.get("clash_count_14d", clash_cnt_def)),
+            "clash_budget_log_14d": float(movie.get("clash_budget_log_14d", clash_bud_def)),
             "director_prior_movies": d_stats["movies"],
             "director_prior_avg_real_gross": d_stats["avg_gross"],
             "director_prior_avg_roi": d_stats["avg_roi"],
@@ -419,11 +508,13 @@ class PredictionLifecycleService:
             "lead_actor_prior_hit_rate": a_stats["hit_rate"],
             "lead_actor_industry_prior_movies": a_ind_movies,
             "lead_actor_industry_familiarity": a_ind_fam,
+            "cast_top3_prior_avg_real_gross": cast_top3_avg,
             "studio_prior_movies": 25.0 if is_sequel == 1.0 else 15.0,
             "budget_tier": budget_tier,
             "primary_genre": primary_genre,
             "industry": target_industry,
             "language_clean": lang_clean,
+            "certification_clean": cert_clean,
             "director": dir_first if d_ind_fam > 0 else "Unknown",
             "lead_actor": act_first if a_ind_fam > 0 else "Unknown",
         }
@@ -527,11 +618,12 @@ class PredictionLifecycleService:
                 pess_usd = round(expected_usd * 0.75, 2)
                 opt_usd = round(expected_usd * 1.25, 2)
 
-        # Financial Risk Profile
+        # Financial Risk Profile (uses per-industry conformal quantiles when available)
         risk_profile = self.risk_calc.evaluate_financial_risk(
             predicted_log10=float(np.log10(max(expected_usd, 1000.0))),
             budget_usd=budget_usd,
             movie_title=title,
+            industry=str(movie.get("industry", "Global")),
         )
 
         current_timestamp = datetime.now(timezone.utc).isoformat()
