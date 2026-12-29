@@ -249,7 +249,7 @@ class PredictionLifecycleService:
         if rel_date and str(rel_date).strip() not in ("TBD", "None", ""):
             try:
                 rdt = datetime.fromisoformat(str(rel_date).split("T")[0]).date()
-                now_date = datetime.now(timezone.utc).date()
+                now_date = datetime.now().date()
                 days_to_release = (rdt - now_date).days
             except Exception:
                 pass

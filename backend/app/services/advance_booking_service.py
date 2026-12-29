@@ -321,7 +321,7 @@ def sync_stage4_for_movie(
     if movie.release_date and str(movie.release_date).strip() not in ("None", "TBD", ""):
         try:
             rdt = datetime.fromisoformat(str(movie.release_date).split("T")[0]).date()
-            days_to_release = (rdt - datetime.now(timezone.utc).date()).days
+            days_to_release = (rdt - datetime.now().date()).days
         except Exception:
             days_to_release = None
 

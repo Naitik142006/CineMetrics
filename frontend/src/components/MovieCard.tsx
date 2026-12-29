@@ -35,7 +35,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie }) => {
 
   const formatRiskBadge = (raw: string) => {
     if (!raw) return 'Moderate Risk';
-    if (raw.toLowerCase() === 'commercial favorable') return 'Commercially Favorable';
+    if (raw.toLowerCase() === 'commercial favorable') return '🟢 FAVORABLE';
     return raw;
   };
 

@@ -300,7 +300,15 @@ export const WhatIfSimulatorPage: React.FC = () => {
                 </div>
 
                 <p className="text-base sm:text-lg font-bold text-white">
-                  {simulationResult.delta_analysis.strategic_verdict}
+                  {(() => {
+                    const delta = simulationResult.delta_analysis.delta_revenue_usd;
+                    const pct = simulationResult.delta_analysis.percentage_change;
+                    const formatted = formatCurrency(Math.abs(delta), currency);
+                    if (pct >= 20) return `Strong Upside: These changes lift the projected box office by +${formatted} (+${pct.toFixed(1)}%).`;
+                    if (pct > 0) return `Modest Gain: These changes add an estimated +${formatted} (+${pct.toFixed(1)}%).`;
+                    if (pct >= -10) return `Minimal Change: Projected revenue stays roughly stable (${pct.toFixed(1)}%).`;
+                    return `Lower Outlook: These changes reduce projected earnings by -${formatted} (${pct.toFixed(1)}%).`;
+                  })()}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4 text-xs font-mono pt-2 border-t border-[#2A2A3A]/60">

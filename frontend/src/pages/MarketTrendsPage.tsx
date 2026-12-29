@@ -54,7 +54,7 @@ export const MarketTrendsPage: React.FC = () => {
           Global Cinema Market Intelligence
         </h1>
         <p className="text-xs sm:text-sm text-[#9090AA] mt-1">
-          Historical box-office performance across Hollywood, Bollywood, Tollywood, Kollywood, Mollywood, and Sandalwood ({trends.total_films_analyzed} tracked releases).
+          Historical box-office performance across Hollywood, Bollywood, Tollywood, Kollywood, Mollywood, and Sandalwood ({trends.segments.reduce((sum, seg) => sum + seg.film_count, 0)} tracked releases).
         </p>
       </div>
 

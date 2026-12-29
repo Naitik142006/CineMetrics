@@ -143,7 +143,7 @@ def get_movie_detail(movie_id: str, db: Session = Depends(get_db)):
     if movie.release_date and str(movie.release_date).strip() not in ("None", "TBD", ""):
         try:
             rdt = datetime.fromisoformat(str(movie.release_date).split("T")[0]).date()
-            now_date = datetime.now(timezone.utc).date()
+            now_date = datetime.now().date()
             days_to_release = (rdt - now_date).days
         except Exception:
             pass

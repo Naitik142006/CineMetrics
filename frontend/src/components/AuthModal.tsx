@@ -145,12 +145,14 @@ export const AuthModal: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-medium text-[#9090AA] mb-1.5">
+              <label htmlFor="auth-full-name" className="block text-xs font-medium text-[#9090AA] mb-1.5">
                 Full Name
               </label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5A5A72]" />
                 <input
+                  id="auth-full-name"
+                  name="name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -164,12 +166,14 @@ export const AuthModal: React.FC = () => {
           )}
 
           <div>
-            <label className="block text-xs font-medium text-[#9090AA] mb-1.5">
+            <label htmlFor="auth-email" className="block text-xs font-medium text-[#9090AA] mb-1.5">
               Email Address
             </label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5A5A72]" />
               <input
+                id="auth-email"
+                name="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -182,12 +186,14 @@ export const AuthModal: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#9090AA] mb-1.5">
+            <label htmlFor="auth-password" className="block text-xs font-medium text-[#9090AA] mb-1.5">
               Password
             </label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5A5A72]" />
               <input
+                id="auth-password"
+                name="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
