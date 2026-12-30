@@ -223,16 +223,23 @@ def calculate_prior_talent_track_records(df: pd.DataFrame) -> pd.DataFrame:
     df["cast_top3_prior_avg_real_gross"] = top3_prior
 
     # 4. True Franchise / Collection Momentum (strictly chronological!)
-    logger.info("Computing strictly prior Franchise/Collection momentum...")
+    logger.info("Computing strictly prior Franchise/Collection momentum & recency...")
     df["collection_key"] = df.apply(_build_collection_key, axis=1)
     df["franchise_prior_movies"] = 0
     df["franchise_prior_avg_real_gross"] = 0.0
+    df["franchise_last_real_gross"] = 0.0
+    df["years_since_last_franchise_film"] = 0.0
     valid_fr = df[df["collection_key"] != ""].copy()
     if not valid_fr.empty:
         fr_cnt = valid_fr.groupby("collection_key").cumcount()
         fr_avg = _shifted_group_expanding_mean(valid_fr, "collection_key", "real_revenue_clean")
+        fr_last = valid_fr.groupby("collection_key")["real_revenue_clean"].shift(1)
+        prev_ts = valid_fr.groupby("collection_key")["temporal_timestamp"].shift(1)
+        gap_yrs = ((valid_fr["temporal_timestamp"] - prev_ts).dt.days / 365.25).clip(lower=0.0, upper=40.0)
         df.loc[valid_fr.index, "franchise_prior_movies"] = fr_cnt.fillna(0).astype(int)
         df.loc[valid_fr.index, "franchise_prior_avg_real_gross"] = fr_avg.fillna(0.0)
+        df.loc[valid_fr.index, "franchise_last_real_gross"] = fr_last.fillna(0.0)
+        df.loc[valid_fr.index, "years_since_last_franchise_film"] = gap_yrs.fillna(0.0)
 
     # 5. Studio Prior Movies
     logger.info("Computing point-in-time prior movie counts for Studios...")

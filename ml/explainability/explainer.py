@@ -65,11 +65,19 @@ FEATURE_DISPLAY_NAMES: Dict[str, str] = {
     "lead_actor_industry_familiarity": "Lead Star Market Familiarity",
     "cast_top3_prior_avg_real_gross": "Top-3 Ensemble Star Power",
     "studio_prior_movies": "Studio Scale & Track Record",
+    "studio_tier": "Studio & Distributor Tier",
+    "num_languages": "Multi-Language Release Scale",
+    "franchise_last_real_gross": "Previous Installment Box Office",
+    "years_since_last_franchise_film": "Years Since Last Franchise Entry",
+    "wiki_available": "Pre-Release Wikipedia Tracking",
+    "wiki_log_views_t30": "Pre-Release Awareness (30d Views)",
+    "wiki_log_views_t7": "Final-Week Awareness (7d Views)",
+    "wiki_momentum": "Pre-Release Hype Acceleration",
 }
 
 CATEGORICAL_FEATURE_COLS = [
     "budget_tier", "primary_genre", "industry", "language_clean",
-    "certification_clean", "director", "lead_actor",
+    "certification_clean", "studio_tier", "director", "lead_actor",
 ]
 
 

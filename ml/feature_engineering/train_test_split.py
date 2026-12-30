@@ -1,7 +1,8 @@
 """
-CineMetrics — Chronological Out-of-Time Train / Validation / Test Splitting Engine (v2)
-Modern post-COVID split with EVERY major industry (Hollywood, Bollywood, Tollywood,
-Kollywood, Mollywood, Sandalwood) represented across Train, Validation, AND Test:
+CineMetrics — Chronological Out-of-Time Train / Validation / Test Splitting Engine (v3)
+Stores all Phase 2 domain economics features and Phase 3 strictly pre-release Wikipedia
+awareness features alongside the canonical v2 baseline features so ablation experiments
+share the exact same train/val/test rows:
   - Train:      release_year <= 2021
   - Validation: 2022 <= release_year <= 2023
   - Test:       release_year >= 2024 (2024–2026 true out-of-time holdout)
@@ -25,7 +26,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("TrainTestSplit")
 
-NUMERICAL_FEATURES: List[str] = [
+BASE_V2_NUMERICAL: List[str] = [
     "log_budget",
     "budget_is_imputed",
     "runtime_minutes_clean",
@@ -57,7 +58,7 @@ NUMERICAL_FEATURES: List[str] = [
     "studio_prior_movies",
 ]
 
-CATEGORICAL_FEATURES: List[str] = [
+BASE_V2_CATEGORICAL: List[str] = [
     "budget_tier",
     "primary_genre",
     "industry",
@@ -67,6 +68,26 @@ CATEGORICAL_FEATURES: List[str] = [
     "lead_actor",
 ]
 
+PHASE2_NUMERICAL: List[str] = [
+    "num_languages",
+    "franchise_last_real_gross",
+    "years_since_last_franchise_film",
+]
+
+PHASE2_CATEGORICAL: List[str] = [
+    "studio_tier",
+]
+
+PHASE3_WIKI_NUMERICAL: List[str] = [
+    "wiki_available",
+    "wiki_log_views_t30",
+    "wiki_log_views_t7",
+    "wiki_momentum",
+]
+
+# Full candidate feature schema stored in Gold snapshots
+NUMERICAL_FEATURES: List[str] = BASE_V2_NUMERICAL + PHASE2_NUMERICAL + PHASE3_WIKI_NUMERICAL
+CATEGORICAL_FEATURES: List[str] = BASE_V2_CATEGORICAL + PHASE2_CATEGORICAL
 FEATURE_COLUMNS: List[str] = NUMERICAL_FEATURES + CATEGORICAL_FEATURES
 
 TARGET_COLUMNS: List[str] = [
@@ -97,15 +118,13 @@ ALL_SNAPSHOT_COLUMNS: List[str] = METADATA_COLUMNS + FEATURE_COLUMNS + TARGET_CO
 
 
 def execute_chronological_split(df_matrix: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    logger.info("Executing v2 chronological temporal train/val/test split...")
+    logger.info("Executing v3 chronological temporal train/val/test split...")
     cols_to_keep = [c for c in ALL_SNAPSHOT_COLUMNS if c in df_matrix.columns]
     df = df_matrix[cols_to_keep].copy()
 
-    # Keep only rows with verified target revenue & release_year for labeled pool
     unreleased_mask = df["target_revenue_log10"].isna() | df["release_year"].isna()
     df_unreleased = df[unreleased_mask].copy()
     df_labeled = df[~unreleased_mask].copy()
-
     df_labeled["split_year"] = df_labeled["release_year"].astype(int)
 
     train_df = df_labeled[df_labeled["split_year"] <= 2021].drop(columns=["split_year"]).reset_index(drop=True)
@@ -116,7 +135,6 @@ def execute_chronological_split(df_matrix: pd.DataFrame) -> Tuple[pd.DataFrame, 
     logger.info(f"  Validation (2022-23): {len(val_df):,} ({len(val_df)/len(df_labeled):.1%})")
     logger.info(f"  Test (2024-2026):     {len(test_df):,} ({len(test_df)/len(df_labeled):.1%})")
     logger.info(f"  Unreleased / Radar:   {len(df_unreleased):,}")
-
     return train_df, val_df, test_df, df_unreleased
 
 
@@ -142,9 +160,12 @@ def save_gold_feature_snapshots() -> Dict[str, Path]:
         logger.info(f"Saved {name}: {path.name} ({len(split_df):,} rows, {path.stat().st_size/1024:.1f} KB)")
 
     metadata = {
-        "version": "v2.0",
+        "version": "v3.0",
         "numerical_features": NUMERICAL_FEATURES,
         "categorical_features": CATEGORICAL_FEATURES,
+        "base_v2_features": BASE_V2_NUMERICAL + BASE_V2_CATEGORICAL,
+        "phase2_features": PHASE2_NUMERICAL + PHASE2_CATEGORICAL,
+        "phase3_wiki_features": PHASE3_WIKI_NUMERICAL,
         "feature_count": len(FEATURE_COLUMNS),
         "target_columns": TARGET_COLUMNS,
         "metadata_columns": METADATA_COLUMNS,
@@ -154,8 +175,6 @@ def save_gold_feature_snapshots() -> Dict[str, Path]:
             "val_count": len(val_df),
             "test_count": len(test_df),
             "unreleased_count": len(unreleased_df),
-            "val_by_industry": val_df["industry"].value_counts().to_dict(),
-            "test_by_industry": test_df["industry"].value_counts().to_dict(),
         },
     }
     with open(paths["metadata"], "w", encoding="utf-8") as f:
@@ -167,5 +186,5 @@ if __name__ == "__main__":
     snapshots = save_gold_feature_snapshots()
     for name in ("train", "val", "test"):
         d = pd.read_parquet(snapshots[name])
-        obs = (d["budget_is_imputed"] == 0).sum()
-        print(f"\n[{name.upper()}] {len(d):,} rows ({obs:,} w/ observed budget) | industries: {d['industry'].value_counts().to_dict()}")
+        wiki_n = int((d["wiki_available"] == 1).sum()) if "wiki_available" in d.columns else 0
+        print(f"[{name.upper()}] {len(d):,} rows | wiki_buzz={wiki_n:,}")

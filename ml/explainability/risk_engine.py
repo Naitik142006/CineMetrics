@@ -60,16 +60,30 @@ class FinancialRiskCalculator:
         else:
             logger.warning(f"Conformal calibrator not found at {self.calibrator_path}; using empirical default.")
 
-        # Load per-industry conformal quantiles from active ensemble metadata when available
+        # Load per-industry AND market x budget-tier conformal quantiles from active metadata
+        self.market_tier_quantiles: Dict[str, Dict[str, float]] = {}
         meta_path = ML_MODELS_DIR / "production" / "ensemble_metadata_v1.json"
         if meta_path.exists():
             try:
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 self.market_quantiles = meta.get("market_conformal_quantiles", {}) or {}
+                self.market_tier_quantiles = meta.get("market_tier_conformal_quantiles", {}) or {}
                 if self.market_quantiles:
-                    logger.info(f"Loaded per-industry conformal quantiles for: {list(self.market_quantiles.keys())}")
+                    logger.info(
+                        f"Loaded conformal quantiles: {len(self.market_quantiles)} markets, "
+                        f"{len(self.market_tier_quantiles)} market x tier buckets."
+                    )
             except Exception as e:
                 logger.warning(f"Could not load per-industry conformal quantiles: {e}")
+
+    def _resolve_tier_bucket(self, budget_usd: Optional[float]) -> Optional[str]:
+        if not budget_usd or budget_usd <= 0:
+            return None
+        if budget_usd >= 75_000_000:
+            return "High_Tentpole"
+        if budget_usd >= 15_000_000:
+            return "Mid"
+        return "Low_Micro"
 
     def _resolve_market_bucket(self, industry: Optional[str]) -> Optional[str]:
         if not industry:
@@ -100,10 +114,14 @@ class FinancialRiskCalculator:
         self,
         predicted_log10: float,
         industry: Optional[str] = None,
+        budget_usd: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Generates distribution-free 80% and 95% conformal intervals (per-industry when calibrated)."""
+        """Generates distribution-free 80% and 95% conformal intervals (Market x Budget-Tier -> Market -> Global)."""
         bucket = self._resolve_market_bucket(industry)
-        mq = self.market_quantiles.get(bucket) if bucket else None
+        tier_b = self._resolve_tier_bucket(budget_usd)
+        tier_key = f"{bucket}__{tier_b}" if (bucket and tier_b) else None
+        mq = (self.market_tier_quantiles.get(tier_key) if tier_key else None) or (self.market_quantiles.get(bucket) if bucket else None)
+        scope_label = tier_key if (tier_key and tier_key in self.market_tier_quantiles) else (bucket or "global")
         if mq and "q80" in mq and "q95" in mq:
             q80 = float(mq["q80"])
             q95 = float(mq["q95"])
@@ -116,7 +134,7 @@ class FinancialRiskCalculator:
                 "upper_usd_95": 10.0 ** (predicted_log10 + q95),
                 "log_margin_80": q80,
                 "log_margin_95": q95,
-                "calibration_scope": bucket,
+                "calibration_scope": scope_label,
             }
         if self.calibrator and hasattr(self.calibrator, "predict_intervals"):
             res = self.calibrator.predict_intervals(np.array([predicted_log10]))
@@ -155,8 +173,8 @@ class FinancialRiskCalculator:
         """
         Calculates comprehensive executive downside risk metrics.
         """
-        # 1. Per-industry conformal intervals when available
-        intervals = self.compute_conformal_intervals(predicted_log10, industry=industry)
+        # 1. Market x Budget-Tier conformal intervals when available
+        intervals = self.compute_conformal_intervals(predicted_log10, industry=industry, budget_usd=budget_usd)
         sigma_local = max(intervals["log_margin_80"] / 1.28155, 0.20)
         expected_gross = intervals["expected_usd"]
         pessimistic_gross = intervals["pessimistic_usd_80"]

@@ -169,6 +169,32 @@ def build_feature_matrix(df: Optional[pd.DataFrame] = None) -> pd.DataFrame:
     top_languages = ["en", "hi", "te", "ta", "ml", "kn", "fr", "es"]
     df["language_clean"] = df["original_language"].apply(lambda l: l if l in top_languages else "other")
 
+    # 4b. Phase 2 Domain Economics Features
+    df["num_languages"] = df["num_languages"].fillna(1).astype(float) if "num_languages" in df.columns else 1.0
+    if "studio_tier" in df.columns:
+        df["studio_tier"] = df["studio_tier"].fillna("Indie_Unknown").astype(str)
+    else:
+        df["studio_tier"] = "Indie_Unknown"
+    # Upgrade Indie_Unknown to Mid_Studio when studio has >= 8 prior movies
+    df.loc[(df["studio_tier"] == "Indie_Unknown") & (df["studio_prior_movies"] >= 8), "studio_tier"] = "Mid_Studio"
+
+    # 4c. Phase 3 Strictly Pre-Release Wikipedia Awareness Features (zero leakage: T-30 to T-1!)
+    from ml.dataset_engineering.config import BASE_DIR
+    wiki_path = BASE_DIR / "data" / "raw" / "wiki" / "wiki_pre_release_buzz.parquet"
+    if wiki_path.exists():
+        wdf = pd.read_parquet(wiki_path)[["canonical_id", "wiki_views_t30", "wiki_views_t7", "wiki_momentum"]]
+        df = df.merge(wdf, on="canonical_id", how="left")
+        df["wiki_available"] = df["wiki_views_t30"].notna().astype(float)
+        df["wiki_log_views_t30"] = np.log10(df["wiki_views_t30"].fillna(0.0) + 1.0)
+        df["wiki_log_views_t7"] = np.log10(df["wiki_views_t7"].fillna(0.0) + 1.0)
+        df["wiki_momentum"] = df["wiki_momentum"].fillna(0.0).astype(float)
+        df = df.drop(columns=["wiki_views_t30", "wiki_views_t7"])
+    else:
+        df["wiki_available"] = 0.0
+        df["wiki_log_views_t30"] = 0.0
+        df["wiki_log_views_t7"] = 0.0
+        df["wiki_momentum"] = 0.0
+
     # 5. Targets
     df["target_revenue_raw"] = df["revenue_real_2024_usd"]
     df["target_revenue_log10"] = np.where(

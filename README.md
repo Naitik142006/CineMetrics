@@ -12,19 +12,19 @@
 
 **CineMetrics** is a full-stack cinema box-office forecasting and risk-intelligence platform covering **Hollywood** and **Indian cinema** (Bollywood, Tollywood, Kollywood, Mollywood, Sandalwood). Trained on **21,033 verified movies** (`19,688` dated with real revenue `> $10k`, zero synthetic datasets) with **36 point-in-time engineered features** (per-entity talent history, industry familiarity, top-3 ensemble star power, true franchise momentum, ±7d competition clash density, festival calendar, MPAA/CBFC certification, and `budget_is_imputed`), it combines a CatBoost + LightGBM + XGBoost stacking ensemble, exact weighted TreeSHAP attribution, **per-industry split-conformal intervals**, and release-week live telemetry recalibration inside a React + TypeScript terminal.
 
-### Model Benchmarks (v2.0 — Out-of-Time `2024–2026` Holdout)
+### Model Benchmarks & Progression (`v1.0` → `v3.0`, Out-of-Time `2024–2026` Holdout)
 
-| Slice | `n` | Test R² | RMSE (Log10) | SMAPE (%) |
-|---|---:|:---:|:---:|:---:|
-| **ALL Test (`2024–2026`)** | 1,361 | **`0.6386`** | `0.7257` | `99.62%` |
-| **Observed Budget (`2024–2026`)** | 212 | **`0.6857`** | `0.6023` | `82.18%` |
-| **Hollywood (`2024–2026`)** | 111 | **`0.7112`** | `0.4364` | `71.43%` |
-| **South Indian Observed Budget** | 63 | **`0.5670`** | `0.7289` | `92.65%` |
-| **Bollywood Observed Budget** | 46 | **`0.4457`** | `0.7174` | `89.71%` |
+| Version | Key Upgrade | Test R² (ALL) | Obs-Budget R² | Holly R² | Bolly Obs R² | South Obs R² |
+|---|---|:---:|:---:|:---:|:---:|:---:|
+| `v1.0` | Legacy 28 feat (`<=2013`, Holly-only test) | `0.5035` | — | `0.5035` | — | — |
+| `v2.0` | Scrubbed Lakehouse v2 (`21,033` movies, 36 feat) | `0.6337` | `0.6870` | `0.7128` | `0.4544` | `0.5606` |
+| `v2.1` | + `num_languages`, `studio_tier`, franchise recency (40 feat) | `0.6423` | `0.6982` | `0.7377` | `0.4721` | `0.5684` |
+| **`v3.0`** | **+ Pre-release Wikipedia buzz (`T-30..T-1`) + monotonic constraints (44 feat)** | **`0.6495`** | **`0.7039`** | **`0.7327`** | **`0.5004`** | **`0.5737`** |
 
-- **Conformal Coverage (`2024–2026`):** `80%` target → **`75.75%`** | `95%` target → **`93.24%`** *(per-industry quantiles served live)*
-- **7-Tier Success Classifier (v2, 36 features):** Quadratic Weighted Kappa **`0.2958`** | Macro-F1 **`0.2218`** *(regression-derived QWK **`0.3628`**)*
-- **Full Reports:** [PRODUCTION_MODEL_REPORT.md](ml/training/PRODUCTION_MODEL_REPORT.md) · [CLASSIFICATION_REPORT.md](ml/training/CLASSIFICATION_REPORT.md)
+- **Rolling 4-Fold Time-Series CV (`Obs-Budget R²`):** `2018–19: 0.6381` · `2020–21 (COVID): 0.4272` · `2022–23: 0.6367` · **`2024–26: 0.7014`**
+- **Conformal Calibration (`Market × Budget-Tier`):** `80%` → **`77.59%`** (Hollywood Tentpole narrowed to `±0.549` log10) · `95%` → **`90.89%`** (global `93.75%`)
+- **7-Tier Success Classifier (v2, 36 feat):** QWK **`0.2958`** · Macro-F1 **`0.2218`** *(regression-derived QWK **`0.3628`**)*
+- **Explainable ML Artifacts:** [MODEL_CARD.md](MODEL_CARD.md) · [ERROR_ANALYSIS_REPORT.md](ml/evaluation/ERROR_ANALYSIS_REPORT.md) · [EXPERIMENT_LOG.md](ml/evaluation/EXPERIMENT_LOG.md) · [ROLLING_CV_REPORT.md](ml/evaluation/ROLLING_CV_REPORT.md) · [CLASSIFICATION_REPORT.md](ml/training/CLASSIFICATION_REPORT.md)
 
 ---
 

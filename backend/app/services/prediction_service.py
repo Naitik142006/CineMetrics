@@ -93,9 +93,13 @@ class PredictionLifecycleService:
                 if "collection_name" in df_r.columns:
                     fr_sub = df_r[df_r["collection_name"].notna() & (df_r["collection_name"].astype(str) != "")]
                     for cname, grp in fr_sub.groupby(fr_sub["collection_name"].astype(str).str.lower().str.strip()):
+                        grp_s = grp.sort_values("release_year")
+                        last_yr = float(grp_s["release_year"].iloc[-1]) if pd.notna(grp_s["release_year"].iloc[-1]) else 2022.0
                         self.franchise_cache[cname] = {
                             "movies": float(len(grp)),
                             "avg_gross": float(grp["target_revenue_raw"].mean()),
+                            "last_gross": float(grp_s["target_revenue_raw"].iloc[-1]),
+                            "last_year": last_yr,
                         }
                 if "clash_count_14d" in df_hist.columns and "clash_budget_log_14d" in df_hist.columns:
                     recent_df = df_hist[df_hist["release_year"].fillna(0) >= 2018]
@@ -444,21 +448,40 @@ class PredictionLifecycleService:
         is_festival = float(is_festival_window(month, day, target_industry))
         cert_clean = clean_certification(movie.get("mpaa_rating") or movie.get("certification"))
 
-        # Franchise lookup from real concluded collection averages
+        # Franchise lookup from real concluded collection averages & recency
         fr_movies = 0.0
         fr_avg_gross = 0.0
+        fr_last_gross = 0.0
+        fr_gap_years = 0.0
+        rel_year_val = float(dt_obj.year) if 'dt_obj' in locals() else 2027.0
         coll_name = str(movie.get("collection_name") or "").strip().lower()
+        fr_hit = None
         if coll_name and coll_name in self.franchise_cache:
-            fr_movies = self.franchise_cache[coll_name]["movies"]
-            fr_avg_gross = self.franchise_cache[coll_name]["avg_gross"]
+            fr_hit = self.franchise_cache[coll_name]
             is_sequel = 1.0
         elif is_sequel == 1.0:
             tl = title.lower()
             for cname, cstats in self.franchise_cache.items():
                 if len(cname) >= 5 and cname.replace(" collection", "") in tl:
-                    fr_movies = cstats["movies"]
-                    fr_avg_gross = cstats["avg_gross"]
+                    fr_hit = cstats
                     break
+        if fr_hit:
+            fr_movies = fr_hit["movies"]
+            fr_avg_gross = fr_hit["avg_gross"]
+            fr_last_gross = fr_hit.get("last_gross", fr_avg_gross)
+            fr_gap_years = max(0.0, min(40.0, rel_year_val - fr_hit.get("last_year", rel_year_val - 3.0)))
+
+        # Phase 2 & 3 domain / pre-release awareness features
+        from ml.dataset_engineering.phase2_enrich import classify_studio_tier
+        studio_prior = 25.0 if is_sequel == 1.0 else 15.0
+        studio_tier = str(movie.get("studio_tier") or classify_studio_tier(movie.get("production_company"), int(studio_prior)))
+        num_languages = float(movie.get("num_languages") or (5.0 if is_target_indian and budget_usd >= 35_000_000 else 1.0))
+        wiki_t30 = float(movie.get("wiki_views_t30") or 0.0)
+        wiki_t7 = float(movie.get("wiki_views_t7") or 0.0)
+        wiki_avail = 1.0 if wiki_t30 > 0 else 0.0
+        wiki_log_t30 = float(np.log10(wiki_t30 + 1.0)) if wiki_t30 > 0 else 0.0
+        wiki_log_t7 = float(np.log10(wiki_t7 + 1.0)) if wiki_t7 > 0 else 0.0
+        wiki_mom = float(movie.get("wiki_momentum") or (wiki_t7 / max(wiki_t30, 1.0) if wiki_t30 > 0 else 0.0))
 
         # Top-3 cast weighted prior star power (matches training formula 0.55 / 0.28 / 0.17)
         cast_raw = movie.get("cast_list") or movie.get("supporting_cast") or []
@@ -509,12 +532,20 @@ class PredictionLifecycleService:
             "lead_actor_industry_prior_movies": a_ind_movies,
             "lead_actor_industry_familiarity": a_ind_fam,
             "cast_top3_prior_avg_real_gross": cast_top3_avg,
-            "studio_prior_movies": 25.0 if is_sequel == 1.0 else 15.0,
+            "studio_prior_movies": studio_prior,
+            "num_languages": num_languages,
+            "franchise_last_real_gross": fr_last_gross,
+            "years_since_last_franchise_film": fr_gap_years,
+            "wiki_available": wiki_avail,
+            "wiki_log_views_t30": wiki_log_t30,
+            "wiki_log_views_t7": wiki_log_t7,
+            "wiki_momentum": wiki_mom,
             "budget_tier": budget_tier,
             "primary_genre": primary_genre,
             "industry": target_industry,
             "language_clean": lang_clean,
             "certification_clean": cert_clean,
+            "studio_tier": studio_tier,
             "director": dir_first if d_ind_fam > 0 else "Unknown",
             "lead_actor": act_first if a_ind_fam > 0 else "Unknown",
         }
