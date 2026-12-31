@@ -177,7 +177,7 @@ def get_market_trends(db: Session = Depends(get_db)):
     """
     movies = db.query(Movie).filter(Movie.is_released == True).all()
 
-    segments = ["Hollywood", "Bollywood", "Tollywood", "Kollywood", "Mollywood", "Sandalwood"]
+    segments = ["Hollywood", "Bollywood", "Tollywood", "Kollywood", "Mollywood", "Sandalwood", "International / Other"]
     segment_data = {}
 
     for s in segments:
@@ -190,18 +190,20 @@ def get_market_trends(db: Session = Depends(get_db)):
         total_gross_all += gross
 
         ind = (m.industry or "Hollywood").title()
-        for s in segments:
+        matched_key = "International / Other"
+        for s in segments[:-1]:
             if s.lower() in ind.lower():
-                segment_data[s]["count"] += 1
-                segment_data[s]["gross"] += gross
-                if budget > 0:
-                    segment_data[s]["budget"] += budget
-                    segment_data[s]["budget_count"] += 1
-                    if gross > 0:
-                        segment_data[s]["roi_count"] += 1
-                        if (gross / budget) >= 2.0:
-                            segment_data[s]["hits"] += 1
+                matched_key = s
                 break
+        segment_data[matched_key]["count"] += 1
+        segment_data[matched_key]["gross"] += gross
+        if budget > 0:
+            segment_data[matched_key]["budget"] += budget
+            segment_data[matched_key]["budget_count"] += 1
+            if gross > 0:
+                segment_data[matched_key]["roi_count"] += 1
+                if (gross / budget) >= 2.0:
+                    segment_data[matched_key]["hits"] += 1
 
     output_segments = []
     for s in segments:

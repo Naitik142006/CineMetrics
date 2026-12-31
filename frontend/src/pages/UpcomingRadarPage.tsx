@@ -29,12 +29,26 @@ export const UpcomingRadarPage: React.FC = () => {
   const initialSegment = searchParams.get('market_segment') || 'All';
   const initialSort = searchParams.get('sort_by') || 'forecast';
   const initialYear = searchParams.get('year') || 'All';
+  const initialStage = searchParams.get('window') || 'All';
+  const initialQuery = searchParams.get('q') || '';
 
   const [segment, setSegment] = useState<string>(initialSegment);
   const [sortBy, setSortBy] = useState<string>(initialSort);
   const [yearFilter, setYearFilter] = useState<string>(initialYear);
-  const [stageFilter, setStageFilter] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [stageFilter, setStageFilter] = useState<string>(initialStage);
+  const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
+
+  const syncQueryParams = (next: Partial<{ market_segment: string; sort_by: string; year: string; window: string; q: string }>) => {
+    const merged: Record<string, string> = {
+      market_segment: next.market_segment ?? segment,
+      sort_by: next.sort_by ?? sortBy,
+      year: next.year ?? yearFilter,
+      window: next.window ?? stageFilter,
+    };
+    const qVal = (next.q ?? searchQuery).trim();
+    if (qVal) merged.q = qVal;
+    setSearchParams(merged);
+  };
 
   useEffect(() => {
     async function fetchUpcoming() {
@@ -243,7 +257,7 @@ export const UpcomingRadarPage: React.FC = () => {
                 key={seg}
                 onClick={() => {
                   setSegment(seg);
-                  setSearchParams({ market_segment: seg, sort_by: sortBy, year: yearFilter });
+                  syncQueryParams({ market_segment: seg });
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   segment === seg
@@ -260,10 +274,13 @@ export const UpcomingRadarPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <ArrowUpDown className="w-4 h-4 text-[#9090AA]" />
             <select
+              id="radar-sort-by"
+              name="sortBy"
+              aria-label="Sort upcoming movies"
               value={sortBy}
               onChange={(e) => {
                 setSortBy(e.target.value);
-                setSearchParams({ market_segment: segment, sort_by: e.target.value, year: yearFilter });
+                syncQueryParams({ sort_by: e.target.value });
               }}
               className="bg-[#15151E] border border-[#2A2A3A] text-xs text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#6C63FF]"
             >
@@ -287,7 +304,10 @@ export const UpcomingRadarPage: React.FC = () => {
           ].map((st) => (
             <button
               key={st.id}
-              onClick={() => setStageFilter(st.id)}
+              onClick={() => {
+                setStageFilter(st.id);
+                syncQueryParams({ window: st.id });
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 stageFilter === st.id
                   ? st.id === 'Stage 4'
@@ -312,7 +332,7 @@ export const UpcomingRadarPage: React.FC = () => {
                   key={y}
                   onClick={() => {
                     setYearFilter(y);
-                    setSearchParams({ market_segment: segment, sort_by: sortBy, year: y });
+                    syncQueryParams({ year: y });
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-mono font-semibold transition-all ${
                     yearFilter === y
@@ -329,9 +349,15 @@ export const UpcomingRadarPage: React.FC = () => {
           {/* Search Box */}
           <div className="w-full sm:w-72">
             <input
+              id="radar-search-query"
+              name="radarSearch"
+              aria-label="Filter upcoming movies by title, star, or director"
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                syncQueryParams({ q: e.target.value });
+              }}
               placeholder="Search movie title, star, director..."
               className="w-full bg-[#15151E] border border-[#2A2A3A] rounded-xl px-3.5 py-1.5 text-xs text-white placeholder-[#5A5A72] focus:outline-none focus:border-[#6C63FF]"
             />

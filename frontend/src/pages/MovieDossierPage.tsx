@@ -682,7 +682,9 @@ export const MovieDossierPage: React.FC = () => {
                       </span>
                     ) : null}
                     <span className="px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A]">
-                      {activeStage4.signal_source === 'live_demand_proxy' ? 'Est. Tickets Indexed: ' : 'Tickets Indexed: '}
+                      {(telemetry?.signal_source || activeStage4.signal_source) === 'live_demand_proxy'
+                        ? 'Est. Tickets Indexed: '
+                        : 'Tickets Indexed: '}
                       {activeStage4.advance_tickets_sold?.toLocaleString()}
                     </span>
                     {criticScore != null ? (
@@ -753,8 +755,10 @@ export const MovieDossierPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                     <div className="bg-[#111118] p-3 rounded-xl border border-[#2A2A3A] space-y-1.5">
-                      <label className="text-[#9090AA] block font-semibold">Advance Tickets Sold</label>
+                      <label htmlFor="stage4-advance-tickets" className="text-[#9090AA] block font-semibold">Advance Tickets Sold</label>
                       <input
+                        id="stage4-advance-tickets"
+                        name="advanceTickets"
                         type="number"
                         value={advanceTickets}
                         onChange={(e) => setAdvanceTickets(Math.max(100, Number(e.target.value)))}
@@ -765,8 +769,10 @@ export const MovieDossierPage: React.FC = () => {
                     </div>
 
                     <div className="bg-[#111118] p-3 rounded-xl border border-[#2A2A3A] space-y-1.5">
-                      <label className="text-[#9090AA] block font-semibold">Hours Before Release</label>
+                      <label htmlFor="stage4-hours-to-release" className="text-[#9090AA] block font-semibold">Hours Before Release</label>
                       <select
+                        id="stage4-hours-to-release"
+                        name="hoursToRelease"
                         value={hoursToRelease}
                         onChange={(e) => setHoursToRelease(Number(e.target.value))}
                         className="w-full bg-[#1A1A26] border border-[#2A2A3A] rounded-lg px-2.5 py-1.5 text-white font-mono text-sm focus:outline-none focus:border-[#6C63FF]"
@@ -781,8 +787,10 @@ export const MovieDossierPage: React.FC = () => {
                     </div>
 
                     <div className="bg-[#111118] p-3 rounded-xl border border-[#2A2A3A] space-y-1.5">
-                      <label className="text-[#9090AA] block font-semibold">Avg Ticket Price (USD)</label>
+                      <label htmlFor="stage4-ticket-price" className="text-[#9090AA] block font-semibold">Avg Ticket Price (USD)</label>
                       <input
+                        id="stage4-ticket-price"
+                        name="ticketPrice"
                         type="number"
                         value={ticketPrice}
                         onChange={(e) => setTicketPrice(Math.max(1, Number(e.target.value)))}
@@ -793,8 +801,10 @@ export const MovieDossierPage: React.FC = () => {
                     </div>
 
                     <div className="bg-[#111118] p-3 rounded-xl border border-[#2A2A3A] space-y-1.5">
-                      <label className="text-[#9090AA] block font-semibold">Positive Critic Reviews (%)</label>
+                      <label htmlFor="stage4-critic-score" className="text-[#9090AA] block font-semibold">Positive Critic Reviews (%)</label>
                       <input
+                        id="stage4-critic-score"
+                        name="earlyCriticScore"
                         type="number"
                         value={earlyCriticScore}
                         onChange={(e) => setEarlyCriticScore(Math.min(100, Math.max(0, Number(e.target.value))))}
