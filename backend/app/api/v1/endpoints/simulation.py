@@ -45,11 +45,15 @@ def simulate_what_if(req: WhatIfSimulationRequest, db: Session = Depends(get_db)
 
     buzz = db.query(DigitalBuzzObservation).filter(DigitalBuzzObservation.movie_id == movie.id).first()
 
-    # 1. Baseline Feature Dictionary
+    # 1. Baseline Feature Dictionary (full parity with Dossier & prediction_service)
     baseline_dict = {
         "canonical_id": movie.canonical_id,
         "primary_title": movie.primary_title,
         "industry": movie.industry,
+        "original_language": movie.original_language,
+        "runtime_minutes_clean": movie.runtime_minutes,
+        "production_company": movie.production_company,
+        "genres": movie.genres,
         "release_date": movie.release_date,
         "release_year": movie.release_year,
         "director": movie.director,

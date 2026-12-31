@@ -41,6 +41,7 @@ export const WhatIfSimulatorPage: React.FC = () => {
 
   const handleMovieChange = (movieId: string) => {
     setSelectedMovieId(movieId);
+    setSimulationResult(null);
     const match = upcomingMovies.find((m) => m.id === movieId);
     if (match) {
       setBudgetUsd(match.budget_usd || 50_000_000);
@@ -149,16 +150,16 @@ export const WhatIfSimulatorPage: React.FC = () => {
               name="budget"
               type="range"
               min={5_000_000}
-              max={300_000_000}
+              max={500_000_000}
               step={1_000_000}
-              value={budgetUsd}
+              value={Math.min(500_000_000, budgetUsd)}
               onChange={(e) => setBudgetUsd(Number(e.target.value))}
               className="w-full accent-[#E8B74A] cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-[#5A5A72] font-mono">
               <span>{formatCurrency(5_000_000, currency)}</span>
-              <span>{formatCurrency(150_000_000, currency)}</span>
-              <span>{formatCurrency(300_000_000, currency)}</span>
+              <span>{formatCurrency(250_000_000, currency)}</span>
+              <span>{formatCurrency(500_000_000, currency)}</span>
             </div>
           </div>
 

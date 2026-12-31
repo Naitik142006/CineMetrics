@@ -191,7 +191,10 @@ export const Navbar: React.FC = () => {
         <nav className="flex items-center gap-1 shrink-0">
           {navLinks.map((link) => {
             const Icon = link.icon;
-            const isActive = location.pathname === link.path;
+            const isActive =
+              link.path === '/'
+                ? location.pathname === '/' || location.pathname === '/dashboard'
+                : location.pathname === link.path;
             return (
               <Link
                 key={link.path}

@@ -43,13 +43,33 @@ class PredictionLifecycleService:
         self._load_talent_cache()
 
     def _load_talent_cache(self):
-        """Loads latest cumulative historical talent & franchise benchmarks from concluded snapshots (zero future leakage)."""
+        """Loads latest cumulative historical talent, franchise & pre-release Wikipedia caches (zero future leakage)."""
         self.director_cache = {}
         self.actor_cache = {}
         self.director_industries: Dict[str, Dict[str, int]] = {}
         self.actor_industries: Dict[str, Dict[str, int]] = {}
         self.franchise_cache: Dict[str, Dict[str, float]] = {}
+        self.wiki_cache: Dict[str, Dict[str, float]] = {}
         self.industry_clash_medians: Dict[str, Tuple[float, float]] = {}
+        # Load pre-release Wikipedia pageview signals (Phase 3) when available
+        try:
+            wiki_path = Path(__file__).resolve().parent.parent.parent.parent / "data" / "raw" / "wiki" / "wiki_pre_release_buzz.parquet"
+            if wiki_path.exists():
+                df_w = pd.read_parquet(wiki_path)
+                for _, wr in df_w.iterrows():
+                    tk = str(wr.get("title_clean") or wr.get("title") or "").lower().strip()
+                    if not tk:
+                        continue
+                    t30 = float(wr.get("wiki_views_t30") or 0.0)
+                    t7 = float(wr.get("wiki_views_t7") or 0.0)
+                    if t30 > 0:
+                        self.wiki_cache[tk] = {
+                            "wiki_views_t30": t30,
+                            "wiki_views_t7": t7,
+                            "wiki_momentum": float(wr.get("wiki_momentum") or (t7 / max(t30, 1.0))),
+                        }
+        except Exception as e:
+            logger.warning(f"Could not load Wikipedia buzz cache ({e}).")
         try:
             frames = []
             for fn in ("train_v1.parquet", "val_v1.parquet", "test_v1.parquet"):
@@ -455,16 +475,67 @@ class PredictionLifecycleService:
         fr_gap_years = 0.0
         rel_year_val = float(dt_obj.year) if 'dt_obj' in locals() else 2027.0
         coll_name = str(movie.get("collection_name") or "").strip().lower()
+        tl_norm = title.lower().strip()
+        # Explicit franchise alias map for major titles whose subtitle omits the collection suffix
+        franchise_aliases = {
+            "hunger games": "the hunger games collection",
+            "avengers": "the avengers collection",
+            "jurassic world": "jurassic park collection",
+            "jurassic park": "jurassic park collection",
+            "avatar": "avatar collection",
+            "spider-man": "spider-man (mcu) collection",
+            "dune": "dune collection",
+            "toy story": "toy story collection",
+            "frozen": "frozen collection",
+            "shrek": "shrek collection",
+            "star wars": "star wars collection",
+            "the batman": "the batman collection",
+            "john wick": "john wick collection",
+            "mission: impossible": "mission: impossible collection",
+            "minions": "despicable me collection",
+            "despicable me": "despicable me collection",
+            "jumanji": "jumanji collection",
+            "tron": "tron collection",
+            "sonic the hedgehog": "sonic the hedgehog collection",
+            "godzilla x kong": "monsterverse collection",
+            "fast xi": "the fast and the furious collection",
+            "ice age": "ice age collection",
+            "golmaal": "golmaal collection",
+            "housefull": "housefull collection",
+            "pushpa": "pushpa collection",
+            "k.g.f": "k.g.f collection",
+            "kgf": "k.g.f collection",
+            "kalki": "kalki collection",
+            "salaar": "salaar collection",
+            "stree": "stree collection",
+            "krrish": "krrish collection",
+            "pathaan": "yrf spy universe",
+            "don 3": "don collection",
+            "devara": "devara collection",
+            "jailer": "jailer collection",
+        }
         fr_hit = None
         if coll_name and coll_name in self.franchise_cache:
             fr_hit = self.franchise_cache[coll_name]
             is_sequel = 1.0
-        elif is_sequel == 1.0:
-            tl = title.lower()
-            for cname, cstats in self.franchise_cache.items():
-                if len(cname) >= 5 and cname.replace(" collection", "") in tl:
-                    fr_hit = cstats
-                    break
+        else:
+            for alias, canonical_coll in franchise_aliases.items():
+                if alias in tl_norm:
+                    is_sequel = 1.0
+                    if canonical_coll in self.franchise_cache:
+                        fr_hit = self.franchise_cache[canonical_coll]
+                        break
+                    # Fuzzy fallback against keys containing alias
+                    matches = [v for k, v in self.franchise_cache.items() if alias in k]
+                    if matches:
+                        fr_hit = max(matches, key=lambda x: x.get("movies", 0.0))
+                        break
+            if fr_hit is None and is_sequel == 1.0:
+                for cname, cstats in self.franchise_cache.items():
+                    base_k = cname.replace(" collection", "").strip()
+                    if len(base_k) >= 5 and base_k in tl_norm:
+                        fr_hit = cstats
+                        break
         if fr_hit:
             fr_movies = fr_hit["movies"]
             fr_avg_gross = fr_hit["avg_gross"]
@@ -478,10 +549,18 @@ class PredictionLifecycleService:
         num_languages = float(movie.get("num_languages") or (5.0 if is_target_indian and budget_usd >= 35_000_000 else 1.0))
         wiki_t30 = float(movie.get("wiki_views_t30") or 0.0)
         wiki_t7 = float(movie.get("wiki_views_t7") or 0.0)
+        wiki_mom_in = movie.get("wiki_momentum")
+        if wiki_t30 <= 0 and self.wiki_cache:
+            w_key = "".join(ch for ch in tl_norm if ch.isalnum() or ch == " ").strip()
+            w_hit = self.wiki_cache.get(tl_norm) or self.wiki_cache.get(w_key)
+            if w_hit:
+                wiki_t30 = float(w_hit["wiki_views_t30"])
+                wiki_t7 = float(w_hit["wiki_views_t7"])
+                wiki_mom_in = float(w_hit["wiki_momentum"])
         wiki_avail = 1.0 if wiki_t30 > 0 else 0.0
         wiki_log_t30 = float(np.log10(wiki_t30 + 1.0)) if wiki_t30 > 0 else 0.0
         wiki_log_t7 = float(np.log10(wiki_t7 + 1.0)) if wiki_t7 > 0 else 0.0
-        wiki_mom = float(movie.get("wiki_momentum") or (wiki_t7 / max(wiki_t30, 1.0) if wiki_t30 > 0 else 0.0))
+        wiki_mom = float(wiki_mom_in if wiki_mom_in is not None else (wiki_t7 / max(wiki_t30, 1.0) if wiki_t30 > 0 else 0.0))
 
         # Top-3 cast weighted prior star power (matches training formula 0.55 / 0.28 / 0.17)
         cast_raw = movie.get("cast_list") or movie.get("supporting_cast") or []
@@ -586,7 +665,7 @@ class PredictionLifecycleService:
         # 3. Dynamic Model Lifecycle: Automatic Stage 4 Bayesian Updating or Stage 1-3 Prior
         is_stage4 = readiness_info.get("is_stage4_active", False)
         days_left = readiness_info.get("days_to_release")
-        model_ver = "catboost_revenue_v1"
+        model_ver = "ensemble_v3.0"
         stage4_details = None
 
         if is_stage4 and days_left is not None and 0 < days_left <= 7:
@@ -632,30 +711,32 @@ class PredictionLifecycleService:
             expected_usd = stage4_res["bayesian_posterior"]["posterior_expected_gross_usd"]
             pess_usd = stage4_res["bayesian_posterior"]["pessimistic_bound_80_usd"]
             opt_usd = stage4_res["bayesian_posterior"]["optimistic_bound_80_usd"]
-            model_ver = "catboost_bayesian_stage4_v1"
+            down95_usd = min(float(stage4_res["bayesian_posterior"]["downside_bound_95_usd"]), pess_usd)
+            up95_usd = max(float(stage4_res["bayesian_posterior"]["upside_bound_95_usd"]), opt_usd)
+            model_ver = "ensemble_v3.0_stage4"
             stage4_details = stage4_res
         else:
-            # Prior Stage 1 - 3 Models: uncertainty contracts as time to release elapses
-            if readiness_info["lifecycle_stage"].startswith("Stage 3"):
-                pess_usd = round(expected_usd * 0.80, 2)
-                opt_usd = round(expected_usd * 1.20, 2)
-            elif readiness_info["lifecycle_stage"].startswith("Stage 2"):
-                pess_usd = round(expected_usd * 0.70, 2)
-                opt_usd = round(expected_usd * 1.30, 2)
-            elif readiness_info["lifecycle_stage"].startswith("Stage 1"):
-                pess_usd = round(expected_usd * 0.58, 2)
-                opt_usd = round(expected_usd * 1.42, 2)
-            else:
-                pess_usd = round(expected_usd * 0.75, 2)
-                opt_usd = round(expected_usd * 1.25, 2)
+            down95_usd = None
+            up95_usd = None
 
-        # Financial Risk Profile (uses per-industry conformal quantiles when available)
+        # Financial Risk Profile (Market x Budget-Tier conformal quantiles from v3.0 calibrator)
         risk_profile = self.risk_calc.evaluate_financial_risk(
             predicted_log10=float(np.log10(max(expected_usd, 1000.0))),
             budget_usd=budget_usd,
             movie_title=title,
             industry=str(movie.get("industry", "Global")),
         )
+        if not stage4_details:
+            sc = risk_profile["forecast_scenarios"]
+            pess_usd = float(sc["pessimistic_scenario"]["usd_raw"])
+            opt_usd = float(sc["optimistic_scenario"]["usd_raw"])
+            down95_usd = min(float(sc["extreme_downside_95"]["usd_raw"]), pess_usd)
+            up95_usd = max(float(sc["extreme_upside_95"]["usd_raw"]), opt_usd)
+        # Strictly enforce ordering: L95 <= L80 <= expected <= U80 <= U95
+        pess_usd = min(pess_usd, expected_usd)
+        opt_usd = max(opt_usd, expected_usd)
+        down95_usd = min(down95_usd, pess_usd)
+        up95_usd = max(up95_usd, opt_usd)
 
         current_timestamp = datetime.now(timezone.utc).isoformat()
 
@@ -707,6 +788,10 @@ class PredictionLifecycleService:
             "expected_gross_formatted_inr": risk_profile["forecast_scenarios"]["expected_scenario"]["inr_formatted"],
             "pessimistic_bound_80": risk_profile["forecast_scenarios"]["pessimistic_scenario"]["usd_formatted"],
             "optimistic_bound_80": risk_profile["forecast_scenarios"]["optimistic_scenario"]["usd_formatted"],
+            "pessimistic_bound_80_usd": round(pess_usd, 2),
+            "optimistic_bound_80_usd": round(opt_usd, 2),
+            "extreme_downside_95_usd": round(down95_usd, 2),
+            "extreme_upside_95_usd": round(up95_usd, 2),
             "prob_break_even": risk_profile["risk_probabilities"]["break_even_probability"],
             "prob_commercial_profit": risk_profile["risk_probabilities"]["commercial_profitability_probability"],
             "prob_catastrophic_disaster": risk_profile["risk_probabilities"]["catastrophic_disaster_probability"],

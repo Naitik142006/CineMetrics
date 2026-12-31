@@ -121,6 +121,11 @@ export const MovieDossierPage: React.FC = () => {
         // Fetch movie details
         const movieData = await apiService.getMovieDetail(id!);
         setMovie(movieData);
+        // Set industry-appropriate default Stage 4 ticket price (USD)
+        const indianMarkets = new Set(['Bollywood', 'Tollywood', 'Kollywood', 'Mollywood', 'Sandalwood']);
+        const defaultAtp =
+          movieData.industry === 'Hollywood' ? 14.5 : indianMarkets.has(movieData.industry || '') ? 3.8 : 12.0;
+        setTicketPrice(defaultAtp);
 
         // Fetch prediction
         try {
@@ -677,7 +682,8 @@ export const MovieDossierPage: React.FC = () => {
                       </span>
                     ) : null}
                     <span className="px-2 py-0.5 rounded bg-[#1A1A26] border border-[#2A2A3A]">
-                      Tickets Indexed: {activeStage4.advance_tickets_sold?.toLocaleString()}
+                      {activeStage4.signal_source === 'live_demand_proxy' ? 'Est. Tickets Indexed: ' : 'Tickets Indexed: '}
+                      {activeStage4.advance_tickets_sold?.toLocaleString()}
                     </span>
                     {criticScore != null ? (
                       <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
@@ -836,7 +842,13 @@ export const MovieDossierPage: React.FC = () => {
           <div className="space-y-2.5">
             {history.map((h, idx) => {
               const rawNote = h.change_attribution || 'Scheduled forecast refresh';
-              const cleanNote = rawNote
+              const localizedNote =
+                currency === 'INR'
+                  ? rawNote.replace(/\$([0-9,]+(?:\.[0-9]+)?)\s*M(?:\s*USD)?/gi, (_m: string, n: string) =>
+                      formatCurrency(parseFloat(n.replace(/,/g, '')) * 1_000_000, 'INR')
+                    )
+                  : rawNote;
+              const cleanNote = localizedNote
                 .replace(/^Weekly Sync:\s*/i, 'Auto-update: ')
                 .replace(/Official IMDb theatrical poster linked/gi, 'Poster updated')
                 .replace(/OMDb/gi, 'movie database');

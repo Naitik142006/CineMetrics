@@ -210,7 +210,9 @@ export const MovieComparisonPage: React.FC = () => {
               </div>
               <div className="flex justify-between pt-2">
                 <span className="text-[#9090AA]">Digital Buzz Score:</span>
-                <span className="font-mono text-[#E8B74A] font-bold">{movieA.buzz_score.toFixed(1)} / 100</span>
+                <span className="font-mono text-[#E8B74A] font-bold">
+                  {movieA.buzz_score > 0 ? `${movieA.buzz_score.toFixed(1)} / 100` : 'N/A (No trailer yet)'}
+                </span>
               </div>
             </div>
           </div>
@@ -277,7 +279,9 @@ export const MovieComparisonPage: React.FC = () => {
               </div>
               <div className="flex justify-between pt-2">
                 <span className="text-[#9090AA]">Digital Buzz Score:</span>
-                <span className="font-mono text-[#E8B74A] font-bold">{movieB.buzz_score.toFixed(1)} / 100</span>
+                <span className="font-mono text-[#E8B74A] font-bold">
+                  {movieB.buzz_score > 0 ? `${movieB.buzz_score.toFixed(1)} / 100` : 'N/A (No trailer yet)'}
+                </span>
               </div>
             </div>
           </div>

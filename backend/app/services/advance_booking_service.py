@@ -496,12 +496,12 @@ def sync_stage4_for_movie(
             prediction.model_version = result["model_version"]
             prediction.expected_gross_usd = post_usd
             prediction.expected_gross_inr_crores = post_inr
-            prediction.pessimistic_bound_80_usd = pess_usd
-            prediction.optimistic_bound_80_usd = opt_usd
-            prediction.pessimistic_bound_80_inr = round(pess_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
-            prediction.optimistic_bound_80_inr = round(opt_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
-            prediction.extreme_downside_95_usd = result["bayesian_posterior"]["downside_bound_95_usd"]
-            prediction.extreme_upside_95_usd = result["bayesian_posterior"]["upside_bound_95_usd"]
+            prediction.pessimistic_bound_80_usd = min(pess_usd, post_usd)
+            prediction.optimistic_bound_80_usd = max(opt_usd, post_usd)
+            prediction.pessimistic_bound_80_inr = round(prediction.pessimistic_bound_80_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
+            prediction.optimistic_bound_80_inr = round(prediction.optimistic_bound_80_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
+            prediction.extreme_downside_95_usd = min(float(result["bayesian_posterior"]["downside_bound_95_usd"]), prediction.pessimistic_bound_80_usd)
+            prediction.extreme_upside_95_usd = max(float(result["bayesian_posterior"]["upside_bound_95_usd"]), prediction.optimistic_bound_80_usd)
             prediction.evaluated_at = now
 
             if not was_stage4 or abs(post_usd - old_usd) > 10_000:

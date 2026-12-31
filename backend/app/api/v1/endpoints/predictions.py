@@ -176,7 +176,7 @@ def get_movie_prediction(movie_id: str, db: Session = Depends(get_db)):
 
     stage4_details = None
     if is_stage4:
-        needs_auto_init = prediction.model_version != "catboost_bayesian_stage4_v1"
+        needs_auto_init = prediction.model_version not in ("catboost_bayesian_stage4_v1", "ensemble_v3.0_stage4")
         stage4_details = sync_stage4_for_movie(
             db,
             movie,
@@ -288,6 +288,10 @@ def get_movie_explanation(movie_id: str, db: Session = Depends(get_db)):
         "canonical_id": movie.canonical_id,
         "primary_title": movie.primary_title,
         "industry": movie.industry,
+        "original_language": movie.original_language,
+        "runtime_minutes_clean": movie.runtime_minutes,
+        "production_company": movie.production_company,
+        "genres": movie.genres,
         "release_date": movie.release_date,
         "release_year": movie.release_year,
         "director": movie.director,
@@ -454,12 +458,12 @@ def stage4_advance_booking_update(
         prediction.model_version = result["model_version"]
         prediction.expected_gross_usd = post_usd
         prediction.expected_gross_inr_crores = post_inr
-        prediction.pessimistic_bound_80_usd = pess_usd
-        prediction.optimistic_bound_80_usd = opt_usd
-        prediction.pessimistic_bound_80_inr = round(pess_usd * 83.50 / 10_000_000.0, 2)
-        prediction.optimistic_bound_80_inr = round(opt_usd * 83.50 / 10_000_000.0, 2)
-        prediction.extreme_downside_95_usd = result["bayesian_posterior"]["downside_bound_95_usd"]
-        prediction.extreme_upside_95_usd = result["bayesian_posterior"]["upside_bound_95_usd"]
+        prediction.pessimistic_bound_80_usd = min(pess_usd, post_usd)
+        prediction.optimistic_bound_80_usd = max(opt_usd, post_usd)
+        prediction.pessimistic_bound_80_inr = round(prediction.pessimistic_bound_80_usd * 83.50 / 10_000_000.0, 2)
+        prediction.optimistic_bound_80_inr = round(prediction.optimistic_bound_80_usd * 83.50 / 10_000_000.0, 2)
+        prediction.extreme_downside_95_usd = min(float(result["bayesian_posterior"]["downside_bound_95_usd"]), prediction.pessimistic_bound_80_usd)
+        prediction.extreme_upside_95_usd = max(float(result["bayesian_posterior"]["upside_bound_95_usd"]), prediction.optimistic_bound_80_usd)
         prediction.evaluated_at = now
 
         # Add history record

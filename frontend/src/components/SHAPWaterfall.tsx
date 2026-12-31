@@ -53,17 +53,6 @@ function humanizeFeatureLabel(label: string, name?: string): string {
   return label || 'Market Factor';
 }
 
-function groupFactorsByLabel(factors: SHAPFactor[]): Array<{ label: string; impactUsd: number }> {
-  const map = new Map<string, number>();
-  for (const f of factors) {
-    const label = humanizeFeatureLabel(f.feature_label, f.feature_name);
-    map.set(label, (map.get(label) || 0) + (f.shap_impact_usd || 0));
-  }
-  return Array.from(map.entries())
-    .map(([label, impactUsd]) => ({ label, impactUsd }))
-    .sort((a, b) => Math.abs(b.impactUsd) - Math.abs(a.impactUsd));
-}
-
 export const SHAPWaterfall: React.FC<SHAPWaterfallProps> = ({
   baseRevenueUsd,
   finalRevenueUsd,
@@ -74,8 +63,21 @@ export const SHAPWaterfall: React.FC<SHAPWaterfallProps> = ({
 }) => {
   const { currency } = useCurrency();
 
-  const groupedPos = groupFactorsByLabel(positiveFactors.filter((f) => f.shap_impact_usd > 0));
-  const groupedNeg = groupFactorsByLabel(negativeFactors.filter((f) => f.shap_impact_usd < 0));
+  // Net impacts across all features sharing the same plain-English label so the same
+  // label never appears simultaneously under both "+" and "-".
+  const netMap = new Map<string, number>();
+  for (const f of [...positiveFactors, ...negativeFactors]) {
+    const label = humanizeFeatureLabel(f.feature_label, f.feature_name);
+    netMap.set(label, (netMap.get(label) || 0) + (f.shap_impact_usd || 0));
+  }
+  const groupedPos = Array.from(netMap.entries())
+    .filter(([, impactUsd]) => impactUsd > 0)
+    .map(([label, impactUsd]) => ({ label, impactUsd }))
+    .sort((a, b) => b.impactUsd - a.impactUsd);
+  const groupedNeg = Array.from(netMap.entries())
+    .filter(([, impactUsd]) => impactUsd < 0)
+    .map(([label, impactUsd]) => ({ label, impactUsd }))
+    .sort((a, b) => Math.abs(b.impactUsd) - Math.abs(a.impactUsd));
 
   const maxImpact = Math.max(
     1,

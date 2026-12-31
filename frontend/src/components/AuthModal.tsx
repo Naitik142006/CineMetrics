@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
-  const { showAuthModal, closeAuthModal, loginWithCredentials, registerAccount } = useAuth();
+  const { showAuthModal, closeAuthModal, isAuthenticated, loginWithCredentials, registerAccount } = useAuth();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
@@ -22,6 +22,17 @@ export const AuthModal: React.FC = () => {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Reset form to clean Sign In state whenever signed out or modal closes
+  useEffect(() => {
+    if (!isAuthenticated || !showAuthModal) {
+      setMode('signin');
+      setName('');
+      setEmail('');
+      setPassword('');
+      setErrorMsg(null);
+    }
+  }, [isAuthenticated, showAuthModal]);
 
   if (!showAuthModal) return null;
 

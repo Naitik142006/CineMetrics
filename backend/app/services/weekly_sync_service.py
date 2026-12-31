@@ -396,12 +396,15 @@ class WeeklySyncService:
                     live_views = fetch_youtube_view_count(movie.youtube_trailer_id)
                     if live_views is not None and live_views > 0:
                         if buzz:
-                            if live_views != buzz.view_count:
-                                view_delta = live_views - (buzz.view_count or 0)
-                                buzz.view_count = live_views
-                                buzz.observed_at = now
-                                change_notes.append(f"Trailer views updated ({view_delta:+,})")
-                                movie_changed = True
+                            prev_views = int(buzz.view_count or 0)
+                            # Guard against transient partial counts / huge negative resets
+                            if live_views >= prev_views or prev_views == 0:
+                                if live_views != prev_views:
+                                    view_delta = live_views - prev_views
+                                    buzz.view_count = live_views
+                                    buzz.observed_at = now
+                                    change_notes.append(f"Trailer views updated ({view_delta:+,})")
+                                    movie_changed = True
                         else:
                             buzz = DigitalBuzzObservation(
                                 movie_id=movie.id,
@@ -437,6 +440,9 @@ class WeeklySyncService:
                         "release_date": movie.release_date,
                         "release_year": movie.release_year,
                         "industry": movie.industry,
+                        "original_language": movie.original_language,
+                        "runtime_minutes_clean": movie.runtime_minutes,
+                        "production_company": movie.production_company,
                         "genres": movie.genres,
                         "director": movie.director,
                         "lead_actor": movie.lead_actor,
@@ -454,20 +460,30 @@ class WeeklySyncService:
                     new_forecast = prediction_service.evaluate_movie_forecast(movie_dict, previous_prediction=prev_pred_dict)
 
                     if new_forecast.get("expected_gross_usd"):
-                        exp_usd = new_forecast["expected_gross_usd"]
+                        exp_usd = float(new_forecast["expected_gross_usd"])
                         exp_inr = round(exp_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
-                        low_ratio = 0.80 if (days_to_rel is not None and days_to_rel <= 30) else (0.70 if (days_to_rel is not None and days_to_rel <= 90) else 0.58)
-                        high_ratio = 1.20 if (days_to_rel is not None and days_to_rel <= 30) else (1.30 if (days_to_rel is not None and days_to_rel <= 90) else 1.42)
+                        pess_usd = float(new_forecast.get("pessimistic_bound_80_usd") or round(exp_usd * 0.58, 2))
+                        opt_usd = float(new_forecast.get("optimistic_bound_80_usd") or round(exp_usd * 1.42, 2))
+                        down95_usd = min(float(new_forecast.get("extreme_downside_95_usd") or round(exp_usd * 0.40, 2)), pess_usd)
+                        up95_usd = max(float(new_forecast.get("extreme_upside_95_usd") or round(exp_usd * 2.10, 2)), opt_usd)
+                        model_ver = new_forecast.get("model_version", "ensemble_v3.0")
 
                         if pred_record:
+                            pred_record.prediction_stage = new_forecast["lifecycle_stage"]
+                            pred_record.model_version = model_ver
                             pred_record.expected_gross_usd = exp_usd
                             pred_record.expected_gross_inr_crores = exp_inr
-                            pred_record.pessimistic_bound_80_usd = round(exp_usd * low_ratio, 2)
-                            pred_record.optimistic_bound_80_usd = round(exp_usd * high_ratio, 2)
-                            pred_record.pessimistic_bound_80_inr = round(exp_inr * low_ratio, 2)
-                            pred_record.optimistic_bound_80_inr = round(exp_inr * high_ratio, 2)
-                            pred_record.extreme_downside_95_usd = round(exp_usd * 0.45, 2)
-                            pred_record.extreme_upside_95_usd = round(exp_usd * 2.10, 2)
+                            pred_record.pessimistic_bound_80_usd = pess_usd
+                            pred_record.optimistic_bound_80_usd = opt_usd
+                            pred_record.pessimistic_bound_80_inr = round(pess_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
+                            pred_record.optimistic_bound_80_inr = round(opt_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2)
+                            pred_record.extreme_downside_95_usd = down95_usd
+                            pred_record.extreme_upside_95_usd = up95_usd
+                            pred_record.prob_break_even = new_forecast.get("prob_break_even", pred_record.prob_break_even)
+                            pred_record.prob_commercial_profit = new_forecast.get("prob_commercial_profit", pred_record.prob_commercial_profit)
+                            pred_record.prob_catastrophic_disaster = new_forecast.get("prob_catastrophic_disaster", pred_record.prob_catastrophic_disaster)
+                            pred_record.risk_assessment_tier = new_forecast.get("risk_assessment_tier", pred_record.risk_assessment_tier)
+                            pred_record.risk_badge = new_forecast.get("risk_badge", pred_record.risk_badge)
                             pred_record.readiness_score = new_forecast["readiness_score"]
                             pred_record.status_badge = new_forecast["status_badge"]
                             pred_record.evaluated_at = now
@@ -477,13 +493,18 @@ class WeeklySyncService:
                                 prediction_stage=new_forecast["lifecycle_stage"],
                                 readiness_score=new_forecast["readiness_score"],
                                 status_badge=new_forecast["status_badge"],
-                                model_version="catboost_revenue_v1",
+                                model_version=model_ver,
                                 expected_gross_usd=exp_usd,
                                 expected_gross_inr_crores=exp_inr,
-                                pessimistic_bound_80_usd=round(exp_usd * low_ratio, 2),
-                                optimistic_bound_80_usd=round(exp_usd * high_ratio, 2),
-                                pessimistic_bound_80_inr=round(exp_inr * low_ratio, 2),
-                                optimistic_bound_80_inr=round(exp_inr * high_ratio, 2),
+                                pessimistic_bound_80_usd=pess_usd,
+                                optimistic_bound_80_usd=opt_usd,
+                                pessimistic_bound_80_inr=round(pess_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2),
+                                optimistic_bound_80_inr=round(opt_usd * settings.DEFAULT_INR_USD_RATE / 10_000_000.0, 2),
+                                extreme_downside_95_usd=down95_usd,
+                                extreme_upside_95_usd=up95_usd,
+                                prob_break_even=new_forecast.get("prob_break_even", 0.5),
+                                prob_commercial_profit=new_forecast.get("prob_commercial_profit", 0.25),
+                                prob_catastrophic_disaster=new_forecast.get("prob_catastrophic_disaster", 0.1),
                                 success_category="Hit",
                                 risk_assessment_tier=new_forecast.get("risk_assessment_tier", "Moderate Risk"),
                                 risk_badge=new_forecast.get("risk_badge", "Commercially Favorable"),
@@ -493,17 +514,32 @@ class WeeklySyncService:
                         if change_notes:
                             delta_usd = new_forecast["delta_tracking"]["delta_usd"] if "delta_tracking" in new_forecast else 0.0
                             delta_pct = new_forecast["delta_tracking"]["delta_pct"] if "delta_tracking" in new_forecast else 0.0
-                            hist = PredictionHistoryRecord(
-                                movie_id=movie.id,
-                                prediction_stage=new_forecast["lifecycle_stage"],
-                                readiness_score=new_forecast["readiness_score"],
-                                expected_gross_usd=exp_usd,
-                                delta_usd=delta_usd,
-                                delta_pct=delta_pct,
-                                change_attribution="; ".join(change_notes),
-                                evaluated_at=now,
+                            attr_text = "; ".join(change_notes)
+                            # Prevent duplicate identical same-day history entries
+                            latest_hist = (
+                                db.query(PredictionHistoryRecord)
+                                .filter(PredictionHistoryRecord.movie_id == movie.id)
+                                .order_by(PredictionHistoryRecord.evaluated_at.desc())
+                                .first()
                             )
-                            db.add(hist)
+                            same_day_dup = (
+                                latest_hist is not None
+                                and latest_hist.evaluated_at is not None
+                                and latest_hist.evaluated_at.date() == now.date()
+                                and (latest_hist.change_attribution or "") == attr_text
+                            )
+                            if not same_day_dup:
+                                hist = PredictionHistoryRecord(
+                                    movie_id=movie.id,
+                                    prediction_stage=new_forecast["lifecycle_stage"],
+                                    readiness_score=new_forecast["readiness_score"],
+                                    expected_gross_usd=exp_usd,
+                                    delta_usd=delta_usd,
+                                    delta_pct=delta_pct,
+                                    change_attribution=attr_text,
+                                    evaluated_at=now,
+                                )
+                                db.add(hist)
                         predictions_recalibrated += 1
 
                 if change_notes:
